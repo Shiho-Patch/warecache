@@ -90,6 +90,8 @@ include:
       subdir: app
       gradle: "yes"
       version_name: $CI_COMMIT_TAG
+      update_check_mode: "None"
+      auto_update_mode: "None"
       allowed_apk_signing_keys: "8b02c8240d84b826e48c17f8adc19ec9884e145ad98270eaf5c78374bc455927"
       ndk: "27.0.12077973"
     rules:
