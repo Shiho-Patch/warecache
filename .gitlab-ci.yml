@@ -26,6 +26,8 @@ cache:
 # ── Debug build (default branch) ─────────────────────────────
 
 build:debug:
+  tag:
+    - docker
   stage: build
   image: gitlab.slant.tech:5050/docker-images/android-env/android-env:36
   rules:
@@ -40,6 +42,8 @@ build:debug:
 # ── Release build (tags only) ────────────────────────────────
 
 build:release:
+  tag:
+    - docker
   stage: build
   image: gitlab.slant.tech:5050/docker-images/android-env/android-env:36
   rules:
@@ -72,14 +76,21 @@ include:
     inputs:
       stage: build
       app_id: com.slanttech.warecache
-      categories: "Tools"
+      categories: "System"
       license: GPL-3.0-only
       author_name: "Slant Tech"
       author_email: "support@slant.tech"
-      source_code: https://${CI_SERVER_FQDN}/${CI_PROJECT_PATH}
-      issue_tracker: https://${CI_SERVER_FQDN}/${CI_PROJECT_PATH}/-/issues
+      website: warecache.com
+      repo_url: https://gitlab.slant.tech/open-source/warecache/android-app
+      sudo: "apt-get install -y rustc cargo"
+      prebuild: "rustup target add armv7-linux-androideabi aarch64-linux-android"
+      source_code: https://gitlab.slant.tech/open-source/warecache/android-app
+      issue_tracker: https://gitlab.slant.tech/open-source/warecache/android-app/-/issues
       subdir: app
       gradle: "yes"
+      version_name: $CI_COMMIT_TAG
+      allowed_apk_signing_keys: "8b02c8240d84b826e48c17f8adc19ec9884e145ad98270eaf5c78374bc455927"
+      ndk: "27.0.12077973"
     rules:
       - if: $CI_COMMIT_TAG
 
@@ -93,4 +104,3 @@ include:
       git_user_email: "contact@slant.tech"
     rules:
       - if: $CI_COMMIT_TAG
-        when: manual
