@@ -12,7 +12,8 @@ val buildRustLib by tasks.registering(Exec::class) {
     description = "Cross-compile wc-api for all Android ABIs"
     group = "build"
 
-    val ndkToolchain = "/opt/android-sdk/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/bin"
+    val ndkHome = System.getenv("ANDROID_NDK_HOME") ?: "/opt/android-sdk/ndk/27.0.12077973"
+    val ndkToolchain = "$ndkHome/toolchains/llvm/prebuilt/linux-x86_64/bin"
     val wcApi = rootProject.projectDir.resolve("wc-api")
     val jniLibs = projectDir.resolve("src/main/jniLibs")
 
@@ -88,6 +89,18 @@ android {
         }
     }
 
+    signingConfigs {
+        val ksFile = System.getenv("KEYSTORE_FILE")
+        if (ksFile != null) {
+            create("release") {
+                storeFile = file(ksFile)
+                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
+                keyAlias = System.getenv("KEY_ALIAS") ?: ""
+                keyPassword = System.getenv("KEY_PASSWORD") ?: ""
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -96,6 +109,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (System.getenv("KEYSTORE_FILE") != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
         debug {
             isMinifyEnabled = false

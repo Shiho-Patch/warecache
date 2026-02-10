@@ -1,0 +1,96 @@
+# WareCache Android CI/CD Pipeline
+#
+# Default branch: build debug APK (artifact)
+# Tagged commits:  build release APK (signed) + F-Droid submission
+
+stages:
+  - validate
+  - build
+  - deploy
+
+variables:
+  GIT_SUBMODULE_STRATEGY: recursive
+  GRADLE_USER_HOME: "${CI_PROJECT_DIR}/.gradle"
+  CARGO_HOME: "${CI_PROJECT_DIR}/.cargo"
+  GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+
+cache:
+  key: "${CI_COMMIT_REF_SLUG}"
+  paths:
+    - .gradle/caches/
+    - .gradle/wrapper/
+    - .cargo/registry/
+    - .cargo/git/
+    - wc-api/target/
+
+# ── Debug build (default branch) ─────────────────────────────
+
+build:debug:
+  stage: build
+  image: gitlab.slant.tech:5050/docker-images/android-env/android-env:36
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - ./gradlew assembleDebug
+  artifacts:
+    paths:
+      - app/build/outputs/apk/debug/warecache-debug.apk
+    expire_in: 1 week
+
+# ── Release build (tags only) ────────────────────────────────
+
+build:release:
+  stage: build
+  image: gitlab.slant.tech:5050/docker-images/android-env/android-env:36
+  rules:
+    - if: $CI_COMMIT_TAG
+  before_script:
+    # Download signing keystore from GitLab secure files
+    - curl -s https://gitlab.com/gitlab-org/incubation-engineering/mobile-devops/download-secure-files/-/raw/main/installer | bash
+  script:
+    - >
+      KEYSTORE_FILE="${CI_PROJECT_DIR}/.secure_files/warecache-release.jks"
+      KEYSTORE_PASSWORD="${KEYSTORE_PASSWORD}"
+      KEY_ALIAS="${KEY_ALIAS}"
+      KEY_PASSWORD="${KEY_PASSWORD}"
+      ./gradlew assembleRelease
+  artifacts:
+    paths:
+      - app/build/outputs/apk/release/warecache.apk
+    expire_in: never
+
+# ── F-Droid: build metadata + lint ───────────────────────────
+
+include:
+  - template: Jobs/Secret-Detection.gitlab-ci.yml
+
+  - component: $CI_SERVER_FQDN/teams/engineering/cicd-components/fdroid/validate@main
+    inputs:
+      stage: validate
+
+  - component: $CI_SERVER_FQDN/teams/engineering/cicd-components/fdroid/build@main
+    inputs:
+      stage: build
+      app_id: com.slanttech.warecache
+      categories: "Tools"
+      license: GPL-3.0-only
+      author_name: "Slant Tech"
+      author_email: "support@slant.tech"
+      source_code: https://${CI_SERVER_FQDN}/${CI_PROJECT_PATH}
+      issue_tracker: https://${CI_SERVER_FQDN}/${CI_PROJECT_PATH}/-/issues
+      subdir: app
+      gradle: "yes"
+    rules:
+      - if: $CI_COMMIT_TAG
+
+  # Submit MR to fdroiddata (manual trigger on tags)
+  - component: $CI_SERVER_FQDN/teams/engineering/cicd-components/fdroid/submit@main
+    inputs:
+      stage: deploy
+      app_id: com.slanttech.warecache
+      fdroiddata_fork: https://gitlab.com/slant-tech/open-source/fdroiddata
+      git_user_name: "Slant Tech Release Bot"
+      git_user_email: "contact@slant.tech"
+    rules:
+      - if: $CI_COMMIT_TAG
+        when: manual
