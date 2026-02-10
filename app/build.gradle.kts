@@ -1,0 +1,168 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.hilt.android)
+    alias(libs.plugins.ksp)
+}
+
+/* ── Rust cross-compilation for wc-api ─────────────────────── */
+
+val buildRustLib by tasks.registering(Exec::class) {
+    description = "Cross-compile wc-api for all Android ABIs"
+    group = "build"
+
+    val ndkToolchain = "/opt/android-sdk/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/bin"
+    val wcApi = rootProject.projectDir.resolve("wc-api")
+    val jniLibs = projectDir.resolve("src/main/jniLibs")
+
+    inputs.dir(wcApi.resolve("src"))
+    inputs.file(wcApi.resolve("Cargo.toml"))
+    outputs.dir(jniLibs)
+    outputs.file(wcApi.resolve("wc-api.h"))
+
+    workingDir = wcApi
+    executable = "bash"
+    args("-c", """
+        set -e
+        NDK=$ndkToolchain
+        JNILIBS=${jniLibs.absolutePath}
+
+        # aarch64
+        CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=${'$'}NDK/aarch64-linux-android34-clang \
+        CC_aarch64_linux_android=${'$'}NDK/aarch64-linux-android34-clang \
+        AR_aarch64_linux_android=${'$'}NDK/llvm-ar \
+        cargo build --release --target aarch64-linux-android
+
+        mkdir -p ${'$'}JNILIBS/arm64-v8a
+        cp target/aarch64-linux-android/release/libwc_api.a ${'$'}JNILIBS/arm64-v8a/
+
+        # x86_64
+        CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER=${'$'}NDK/x86_64-linux-android34-clang \
+        CC_x86_64_linux_android=${'$'}NDK/x86_64-linux-android34-clang \
+        AR_x86_64_linux_android=${'$'}NDK/llvm-ar \
+        cargo build --release --target x86_64-linux-android
+
+        mkdir -p ${'$'}JNILIBS/x86_64
+        cp target/x86_64-linux-android/release/libwc_api.a ${'$'}JNILIBS/x86_64/
+    """.trimIndent())
+}
+
+// Wire: cargo build runs before CMake and jniLib merging
+tasks.matching {
+    it.name.startsWith("configureCMake") || it.name.startsWith("mergeDebugJniLib") || it.name.startsWith("mergeReleaseJniLib")
+}.configureEach {
+    dependsOn(buildRustLib)
+}
+
+android {
+    namespace = "com.slanttech.warecache"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "com.slanttech.warecache"
+        minSdk = 34
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1.0.0"
+        setProperty("archivesBaseName", "warecache")
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
+
+        externalNativeBuild {
+            cmake {
+                cppFlags += ""
+                arguments += "-DANDROID_STL=c++_shared"
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+        debug {
+            isMinifyEnabled = false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+    }
+
+    applicationVariants.all {
+        if (buildType.name == "release") {
+            outputs.all {
+                (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl)
+                    .outputFileName = "warecache.apk"
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.activity.compose)
+
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.ui)
+    implementation(libs.androidx.ui.graphics)
+    implementation(libs.androidx.ui.tooling.preview)
+    implementation(libs.androidx.material3)
+    implementation(libs.androidx.material.icons.extended)
+    debugImplementation(libs.androidx.ui.tooling)
+
+    implementation(libs.androidx.navigation.compose)
+
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
+    implementation(libs.hilt.navigation.compose)
+
+    implementation(libs.camerax.core)
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.lifecycle)
+    implementation(libs.camerax.view)
+    implementation(libs.mlkit.barcode)
+
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.security.crypto)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.mockk)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.turbine)
+}

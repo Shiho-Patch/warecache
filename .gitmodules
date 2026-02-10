@@ -1,0 +1,6 @@
+[submodule "wc-api-lib"]
+	path = wc-api-lib
+	url = git@gitlab.slant.tech:products/warecache/software/wc-api-lib.git
+[submodule "wc-api"]
+	path = wc-api
+	url = git@gitlab.slant.tech:products/warecache/software/wc-api-lib.git

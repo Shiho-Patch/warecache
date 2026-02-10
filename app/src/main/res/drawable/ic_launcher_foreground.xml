@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Shadow layer (offset +2,+2) -->
+    <!-- Diagonal line: top-right node to bottom-left node -->
+    <path
+        android:fillColor="#8C3A00"
+        android:pathData="M67.5,33 L72,28.5 L82,38.5 L44,76.5 L39,71.5 L76.5,34 Z" />
+    <!-- Diagonal line: top-center node to bottom-center node -->
+    <path
+        android:fillColor="#8C3A00"
+        android:pathData="M49.5,33 L54,28.5 L64,38.5 L64,76.5 L56,76.5 L56,40 Z" />
+
+    <!-- Shadow nodes -->
+    <!-- Top-left node -->
+    <path
+        android:fillColor="#8C3A00"
+        android:pathData="M29,28 C29,25.24 31.24,23 34,23 L44,23 C46.76,23 49,25.24 49,28 L49,38 C49,40.76 46.76,43 44,43 L34,43 C31.24,43 29,40.76 29,38 Z" />
+    <!-- Top-center node -->
+    <path
+        android:fillColor="#8C3A00"
+        android:pathData="M49,28 C49,25.24 51.24,23 54,23 L64,23 C66.76,23 69,25.24 69,28 L69,38 C69,40.76 66.76,43 64,43 L54,43 C51.24,43 49,40.76 49,38 Z" />
+    <!-- Top-right node -->
+    <path
+        android:fillColor="#8C3A00"
+        android:pathData="M69,28 C69,25.24 71.24,23 74,23 L84,23 C86.76,23 89,25.24 89,28 L89,38 C89,40.76 86.76,43 84,43 L74,43 C71.24,43 69,40.76 69,38 Z" />
+    <!-- Bottom-left node -->
+    <path
+        android:fillColor="#8C3A00"
+        android:pathData="M29,68 C29,65.24 31.24,63 34,63 L44,63 C46.76,63 49,65.24 49,68 L49,78 C49,80.76 46.76,83 44,83 L34,83 C31.24,83 29,80.76 29,78 Z" />
+    <!-- Bottom-center node -->
+    <path
+        android:fillColor="#8C3A00"
+        android:pathData="M49,68 C49,65.24 51.24,63 54,63 L64,63 C66.76,63 69,65.24 69,68 L69,78 C69,80.76 66.76,83 64,83 L54,83 C51.24,83 49,80.76 49,78 Z" />
+
+    <!-- Connection lines (cream) -->
+    <!-- Diagonal line: top-right node to bottom-left node -->
+    <path
+        android:fillColor="#FFE8D3"
+        android:pathData="M65.5,31 L70,26.5 L80,36.5 L42,74.5 L37,69.5 L74.5,32 Z" />
+    <!-- Diagonal line: top-center node to bottom-center node -->
+    <path
+        android:fillColor="#FFE8D3"
+        android:pathData="M47.5,31 L52,26.5 L62,36.5 L62,74.5 L54,74.5 L54,38 Z" />
+
+    <!-- Foreground nodes (cream) -->
+    <!-- Top-left node -->
+    <path
+        android:fillColor="#FFE8D3"
+        android:pathData="M27,26 C27,23.24 29.24,21 32,21 L42,21 C44.76,21 47,23.24 47,26 L47,36 C47,38.76 44.76,41 42,41 L32,41 C29.24,41 27,38.76 27,36 Z" />
+    <!-- Top-center node -->
+    <path
+        android:fillColor="#FFE8D3"
+        android:pathData="M47,26 C47,23.24 49.24,21 52,21 L62,21 C64.76,21 67,23.24 67,26 L67,36 C67,38.76 64.76,41 62,41 L52,41 C49.24,41 47,38.76 47,36 Z" />
+    <!-- Top-right node -->
+    <path
+        android:fillColor="#FFE8D3"
+        android:pathData="M67,26 C67,23.24 69.24,21 72,21 L82,21 C84.76,21 87,23.24 87,26 L87,36 C87,38.76 84.76,41 82,41 L72,41 C69.24,41 67,38.76 67,36 Z" />
+    <!-- Bottom-left node -->
+    <path
+        android:fillColor="#FFE8D3"
+        android:pathData="M27,66 C27,63.24 29.24,61 32,61 L42,61 C44.76,61 47,63.24 47,66 L47,76 C47,78.76 44.76,81 42,81 L32,81 C29.24,81 27,78.76 27,76 Z" />
+    <!-- Bottom-center node -->
+    <path
+        android:fillColor="#FFE8D3"
+        android:pathData="M47,66 C47,63.24 49.24,61 52,61 L62,61 C64.76,61 67,63.24 67,66 L67,76 C67,78.76 64.76,81 62,81 L52,81 C49.24,81 47,78.76 47,76 Z" />
+</vector>
