@@ -83,8 +83,8 @@ include:
       author_email: "support@slant.tech"
       website: https://warecache.com
       repo_url: https://gitlab.slant.tech/open-source/warecache/android-app.git
-      sudo: "apt-get install -y rustc cargo"
-      prebuild: "rustup target add armv7-linux-androideabi aarch64-linux-android"
+      sudo: "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal && ln -s $HOME/.cargo/bin/* /usr/local/bin/"
+      prebuild: "rustup target add aarch64-linux-android x86_64-linux-android"
       source_code: https://gitlab.slant.tech/open-source/warecache/android-app
       issue_tracker: https://gitlab.slant.tech/open-source/warecache/android-app/-/issues
       subdir: app
