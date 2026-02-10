@@ -84,7 +84,7 @@ include:
       license: GPL-3.0-only
       author_name: "Slant Tech"
       author_email: "support@slant.tech"
-      website: warecache.com
+      website: https://warecache.com
       repo_url: https://gitlab.slant.tech/open-source/warecache/android-app
       sudo: "apt-get install -y rustc cargo"
       prebuild: "rustup target add armv7-linux-androideabi aarch64-linux-android"
