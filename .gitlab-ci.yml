@@ -55,12 +55,9 @@ build:release:
     # Download signing keystore from GitLab secure files
     - curl -s https://gitlab.com/gitlab-org/incubation-engineering/mobile-devops/download-secure-files/-/raw/main/installer | bash
   script:
-    - >
-      KEYSTORE_FILE="${CI_PROJECT_DIR}/.secure_files/warecache-release.jks"
-      KEYSTORE_PASSWORD="${KEYSTORE_PASSWORD}"
-      KEY_ALIAS="${KEY_ALIAS}"
-      KEY_PASSWORD="${KEY_PASSWORD}"
-      ./gradlew assembleRelease
+    - export KEYSTORE_FILE="${CI_PROJECT_DIR}/.secure_files/warecache-release.jks"
+    - keytool -list -keystore "$KEYSTORE_FILE" -storepass "$KEYSTORE_PASSWORD" > /dev/null 2>&1 && echo "Keystore password OK" || { echo "Keystore password FAILED"; exit 1; }
+    - ./gradlew assembleRelease
   artifacts:
     paths:
       - app/build/outputs/apk/release/warecache.apk
