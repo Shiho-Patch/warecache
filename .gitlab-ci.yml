@@ -4,6 +4,7 @@
 # Tagged commits:  build release APK (signed) + F-Droid submission
 
 stages:
+  - test
   - validate
   - build
   - deploy
@@ -26,7 +27,7 @@ cache:
 # ── Debug build (default branch) ─────────────────────────────
 
 build:debug:
-  tag:
+  tags:
     - docker
   stage: build
   image: gitlab.slant.tech:5050/docker-images/android-env/android-env:36
@@ -42,7 +43,7 @@ build:debug:
 # ── Release build (tags only) ────────────────────────────────
 
 build:release:
-  tag:
+  tags:
     - docker
   stage: build
   image: gitlab.slant.tech:5050/docker-images/android-env/android-env:36
@@ -68,11 +69,11 @@ build:release:
 include:
   - template: Jobs/Secret-Detection.gitlab-ci.yml
 
-  - component: $CI_SERVER_FQDN/teams/engineering/cicd-components/fdroid/validate@main
+  - component: $CI_SERVER_FQDN/teams/engineering/cicd-components/fdroid/validate@~latest
     inputs:
       stage: validate
 
-  - component: $CI_SERVER_FQDN/teams/engineering/cicd-components/fdroid/build@main
+  - component: $CI_SERVER_FQDN/teams/engineering/cicd-components/fdroid/build@~latest
     inputs:
       stage: build
       app_id: com.slanttech.warecache
@@ -95,7 +96,7 @@ include:
       - if: $CI_COMMIT_TAG
 
   # Submit MR to fdroiddata (manual trigger on tags)
-  - component: $CI_SERVER_FQDN/teams/engineering/cicd-components/fdroid/submit@main
+  - component: $CI_SERVER_FQDN/teams/engineering/cicd-components/fdroid/submit@~latest
     inputs:
       stage: deploy
       app_id: com.slanttech.warecache
