@@ -58,11 +58,12 @@ build:release:
   script:
     - export KEYSTORE_FILE="${CI_PROJECT_DIR}/.secure_files/warecache-release.jks"
     - keytool -list -keystore "$KEYSTORE_FILE" -storepass "$KEYSTORE_PASSWORD" > /dev/null 2>&1 && echo "Keystore password OK" || { echo "Keystore password FAILED"; exit 1; }
-    - ./gradlew assembleGoogleRelease assembleFdroidRelease
+    - ./gradlew assembleGoogleRelease assembleFdroidRelease bundleGoogleRelease
   artifacts:
     paths:
       - app/build/outputs/apk/google/release/warecache-google.apk
       - app/build/outputs/apk/fdroid/release/warecache-fdroid.apk
+      - app/build/outputs/bundle/googleRelease/warecache-google.aab
     expire_in: never
 
 # ── F-Droid: build metadata + lint ───────────────────────────
@@ -85,7 +86,7 @@ include:
       author_email: "support@slant.tech"
       website: https://warecache.com
       repo_url: https://gitlab.slant.tech/open-source/warecache/android-app.git
-      sudo: "apt-get install -y rustup"
+      sudo: "apt-get install -y rustup build-essential && sdkmanager 'cmake;3.22.1'"
       prebuild: "rustup default stable && rustup target add aarch64-linux-android x86_64-linux-android"
       source_code: https://gitlab.slant.tech/open-source/warecache/android-app
       issue_tracker: https://gitlab.slant.tech/open-source/warecache/android-app/-/issues
