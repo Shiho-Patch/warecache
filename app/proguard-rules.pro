@@ -4,3 +4,8 @@
 #
 # For more details, see
 #   https://developer.android.com/studio/build/shrink-code
+
+# Google Tink (used by androidx.security:security-crypto) references
+# error-prone annotations for compile-time static analysis only.
+# They are not needed at runtime.
+-dontwarn com.google.errorprone.annotations.**
