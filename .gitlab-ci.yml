@@ -8,7 +8,6 @@ stages:
   - validate
   - build
   - deploy
-  - mirror
 
 variables:
   GIT_STRATEGY: clone
@@ -192,7 +191,7 @@ release:local:
 
 
 release:public:
-  stage: mirror
+  stage: deploy
   image: registry.gitlab.com/gitlab-org/release-cli
   tags:
     - docker

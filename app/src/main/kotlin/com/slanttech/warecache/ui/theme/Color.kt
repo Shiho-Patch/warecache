@@ -27,7 +27,7 @@ val White = Color(0xFFFDFCFB)
 // Functional
 val Success = Color(0xFF2D8A4E)
 val Warning = Color(0xFFC4760D)
-val Error = Color(0xFFC41E00)
+val Error = Color(0xFFC4392D)
 
 // ── Light Theme ────────────────────────────────────────────
 
@@ -41,10 +41,10 @@ val OnSecondaryLight = White
 val SecondaryContainerLight = Sand
 val OnSecondaryContainerLight = Black
 
-val TertiaryLight = Success
-val OnTertiaryLight = White
-val TertiaryContainerLight = Color(0xFFB8F0C4)
-val OnTertiaryContainerLight = Color(0xFF002110)
+val TertiaryLight = Orange500
+val OnTertiaryLight = Black
+val TertiaryContainerLight = Orange100
+val OnTertiaryContainerLight = Orange700
 
 val ErrorLight = Error
 val OnErrorLight = White
@@ -73,10 +73,10 @@ val OnSecondaryDark = Black
 val SecondaryContainerDark = Color(0xFF3D3631)
 val OnSecondaryContainerDark = Gray100
 
-val TertiaryDark = Color(0xFF7DDC8A)
-val OnTertiaryDark = Color(0xFF00391A)
-val TertiaryContainerDark = Color(0xFF1B6D35)
-val OnTertiaryContainerDark = Color(0xFFB8F0C4)
+val TertiaryDark = Orange400
+val OnTertiaryDark = Black
+val TertiaryContainerDark = Orange700
+val OnTertiaryContainerDark = Orange100
 
 val ErrorDark = Color(0xFFFFB4A9)
 val OnErrorDark = Color(0xFF690003)

@@ -20,30 +20,34 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.slanttech.warecache.ui.theme.Orange600
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.slanttech.warecache.ui.theme.ThemeMode
@@ -170,7 +174,7 @@ private fun TokenStatusCard(
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
                                 tint = if (isExpired) MaterialTheme.colorScheme.error
-                                else MaterialTheme.colorScheme.primary
+                                else Orange600
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
@@ -347,6 +351,14 @@ private fun ThemeCard(
     currentMode: ThemeMode,
     onModeSelected: (ThemeMode) -> Unit
 ) {
+    val labels = mapOf(
+        ThemeMode.AUTO to "Auto (System)",
+        ThemeMode.MATERIAL_YOU to "Material You",
+        ThemeMode.DARK to "Dark",
+        ThemeMode.LIGHT to "Light"
+    )
+    var expanded by remember { mutableStateOf(false) }
+
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -365,27 +377,30 @@ private fun ThemeCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            val options = ThemeMode.entries
-            val labels = mapOf(
-                ThemeMode.AUTO to "Auto",
-                ThemeMode.MATERIAL_YOU to "Material You",
-                ThemeMode.DARK to "Dark",
-                ThemeMode.LIGHT to "Light"
-            )
-
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                options.forEachIndexed { index, mode ->
-                    SegmentedButton(
-                        selected = currentMode == mode,
-                        onClick = { onModeSelected(mode) },
-                        shape = SegmentedButtonDefaults.itemShape(
-                            index = index,
-                            count = options.size
-                        )
-                    ) {
-                        Text(
-                            text = labels[mode] ?: mode.name,
-                            style = MaterialTheme.typography.labelSmall
+            ExposedDropdownMenuBox(
+                expanded = expanded,
+                onExpandedChange = { expanded = it }
+            ) {
+                OutlinedTextField(
+                    value = labels[currentMode] ?: currentMode.name,
+                    onValueChange = {},
+                    readOnly = true,
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                    modifier = Modifier
+                        .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                        .fillMaxWidth()
+                )
+                ExposedDropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false }
+                ) {
+                    ThemeMode.entries.forEach { mode ->
+                        DropdownMenuItem(
+                            text = { Text(labels[mode] ?: mode.name) },
+                            onClick = {
+                                onModeSelected(mode)
+                                expanded = false
+                            }
                         )
                     }
                 }
@@ -402,12 +417,13 @@ private fun LogoutCard(
 
     Spacer(modifier = Modifier.height(8.dp))
 
-    Button(
+    OutlinedButton(
         onClick = onLogout,
         modifier = Modifier.fillMaxWidth(),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.error
-        )
+        colors = ButtonDefaults.outlinedButtonColors(
+            contentColor = MaterialTheme.colorScheme.error
+        ),
+        border = ButtonDefaults.outlinedButtonBorder(enabled = true)
     ) {
         Icon(
             imageVector = Icons.AutoMirrored.Filled.Logout,
