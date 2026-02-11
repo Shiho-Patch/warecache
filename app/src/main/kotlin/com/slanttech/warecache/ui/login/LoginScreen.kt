@@ -97,7 +97,7 @@ fun LoginScreen(
 
             Image(
                 painter = painterResource(id = R.drawable.wc_logo),
-                contentDescription = "WareCache",
+                contentDescription = "warecache",
                 modifier = Modifier
                     .size(96.dp)
                     .clip(RoundedCornerShape(16.dp))
@@ -106,7 +106,7 @@ fun LoginScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "WareCache",
+                text = "warecache",
                 style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.primary
             )

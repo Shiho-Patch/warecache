@@ -135,7 +135,7 @@ private fun NoCameraPermissionContent(
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "WareCache needs camera access to scan QR codes.",
+            text = "warecache needs camera access to scan QR codes.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
