@@ -73,6 +73,7 @@ val computedVersionCode = versionParts[0].toInt() * 10000 +
 android {
     namespace = "com.slanttech.warecache"
     compileSdk = 36
+    ndkVersion = "27.0.12077973"
 
     defaultConfig {
         applicationId = "com.slanttech.warecache"

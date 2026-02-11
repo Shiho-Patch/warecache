@@ -90,6 +90,7 @@ include:
       source_code: https://gitlab.slant.tech/open-source/warecache/android-app
       issue_tracker: https://gitlab.slant.tech/open-source/warecache/android-app/-/issues
       subdir: app
+      submodules: "true"
       gradle: "fdroid"
       version_name: $CI_COMMIT_TAG
       update_check_mode: "None"
