@@ -63,7 +63,7 @@ build:release:
     paths:
       - app/build/outputs/apk/google/release/warecache-google.apk
       - app/build/outputs/apk/fdroid/release/warecache-fdroid.apk
-      - app/build/outputs/bundle/googleRelease/warecache-google.aab
+      - app/build/outputs/bundle/googleRelease/*.aab
     expire_in: never
 
 # ── F-Droid: build metadata + lint ───────────────────────────
