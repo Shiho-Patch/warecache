@@ -8,6 +8,7 @@ stages:
   - validate
   - build
   - deploy
+  - mirror
 
 variables:
   GIT_STRATEGY: clone
@@ -17,6 +18,8 @@ variables:
   CARGO_HOME: "${CI_PROJECT_DIR}/.cargo"
   GRADLE_OPTS: "-Dorg.gradle.daemon=false"
   PACKAGE_REGISTRY_URL: "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/release"
+  PUBLIC_PROJECT_ID: 211  # numeric ID of the public-facing repo
+  PUBLIC_PACKAGE_REGISTRY_URL: "${CI_API_V4_URL}/projects/${PUBLIC_PROJECT_ID}/packages/generic/release"
 
 cache:
   key: "${CI_COMMIT_REF_SLUG}"
@@ -101,6 +104,7 @@ include:
       auto_update_mode: "None"
       allowed_apk_signing_keys: "8b02c8240d84b826e48c17f8adc19ec9884e145ad98270eaf5c78374bc455927"
       ndk: "27.0.12077973"
+      binaries: "${PUBLIC_PACKAGE_REGISTRY_URL}/%v/warecache-fdroid.apk"
     rules:
       - if: $CI_COMMIT_TAG
 
@@ -152,11 +156,14 @@ upload:
       artifacts: true
 
   script:
-    - 'curl --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/apk/google/release/warecache-google.apk "${PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-google.apk"'
-    - 'curl --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/apk/fdroid/release/warecache-fdroid.apk "${PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-fdroid.apk"'
-    - 'curl --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/bundle/googleRelease/warecache-google-release.aab "${PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache.aab"'
+    - 'curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/apk/google/release/warecache-google.apk "${PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-google.apk"'
+    - 'curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/apk/fdroid/release/warecache-fdroid.apk "${PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-fdroid.apk"'
+    - 'curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/bundle/googleRelease/warecache-google-release.aab "${PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache.aab"'
+    - 'curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/apk/google/release/warecache-google.apk "${PUBLIC_PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-google.apk"'
+    - 'curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/apk/fdroid/release/warecache-fdroid.apk "${PUBLIC_PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-fdroid.apk"'
+    - 'curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/bundle/googleRelease/warecache-google-release.aab "${PUBLIC_PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache.aab"'
 
-deploy:
+release:local:
   interruptible: true
   stage: deploy
   image: registry.gitlab.com/gitlab-org/release-cli
@@ -182,3 +189,32 @@ deploy:
           url: "${PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-google.apk"
         - name: 'Google AAB'
           url: "${PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache.aab"
+
+
+release:public:
+  stage: mirror
+  image: registry.gitlab.com/gitlab-org/release-cli
+  tags:
+    - docker
+  rules:
+    - if: $CI_COMMIT_TAG
+  needs:
+    - job: upload
+    - job: create_release_notes
+      artifacts: true
+  variables:
+    CI_PROJECT_ID: $PUBLIC_PROJECT_ID
+  script:
+    - echo "Creating release $CI_COMMIT_TAG on public repo"
+  release:
+    tag_name: "$CI_COMMIT_TAG"
+    description: release_notes.md
+    ref: '$CI_COMMIT_SHA'
+    assets:
+      links:
+        - name: 'FDroid APK'
+          url: "${PUBLIC_PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-fdroid.apk"
+        - name: 'Google APK'
+          url: "${PUBLIC_PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-google.apk"
+        - name: 'Google AAB'
+          url: "${PUBLIC_PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache.aab"

@@ -3,6 +3,8 @@ package com.slanttech.warecache.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.slanttech.warecache.data.WcRepository
+import com.slanttech.warecache.ui.theme.ThemeMode
+import com.slanttech.warecache.ui.theme.ThemePreferenceManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,12 +26,14 @@ data class SettingsUiState(
     val cacheStatus: Boolean = false,
     val errorMessage: String? = null,
     val successMessage: String? = null,
-    val isLoading: Boolean = true
+    val isLoading: Boolean = true,
+    val themeMode: ThemeMode = ThemeMode.AUTO
 )
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
-    private val repository: WcRepository
+    private val repository: WcRepository,
+    private val themePreferenceManager: ThemePreferenceManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -52,6 +56,11 @@ class SettingsViewModel @Inject constructor(
                         )
                     }
                 }
+            }
+        }
+        viewModelScope.launch {
+            themePreferenceManager.themeMode.collect { mode ->
+                _uiState.update { it.copy(themeMode = mode) }
             }
         }
     }
@@ -118,6 +127,10 @@ class SettingsViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        themePreferenceManager.setThemeMode(mode)
     }
 
     fun logout() {

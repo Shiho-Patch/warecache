@@ -2,62 +2,93 @@ package com.slanttech.warecache.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val PrimaryLight = Color(0xFF1A5D2A)
-val OnPrimaryLight = Color(0xFFFFFFFF)
-val PrimaryContainerLight = Color(0xFFA4F5A2)
-val OnPrimaryContainerLight = Color(0xFF002106)
+// ── Slant Tech Brand Palette ───────────────────────────────
 
-val SecondaryLight = Color(0xFF506352)
-val OnSecondaryLight = Color(0xFFFFFFFF)
-val SecondaryContainerLight = Color(0xFFD3E8D2)
-val OnSecondaryContainerLight = Color(0xFF0E1F12)
+// Primary — Orange Scale
+val Orange700 = Color(0xFFE55A00)
+val Orange600 = Color(0xFFFF6600)
+val Orange500 = Color(0xFFFF8533)
+val Orange400 = Color(0xFFFFA366)
+val Orange100 = Color(0xFFFFF0E6)
 
-val TertiaryLight = Color(0xFF39656E)
-val OnTertiaryLight = Color(0xFFFFFFFF)
-val TertiaryContainerLight = Color(0xFFBDEAF5)
-val OnTertiaryContainerLight = Color(0xFF001F25)
+// Neutrals — Warm Grays
+val Black = Color(0xFF1A1614)
+val Gray900 = Color(0xFF2D2926)
+val Gray700 = Color(0xFF5C534D)
+val Gray500 = Color(0xFF8C8279)
+val Gray400 = Color(0xFFA89F97)
+val Gray300 = Color(0xFFC4BDB7)
+val Gray200 = Color(0xFFD9D4CF)
+val Gray100 = Color(0xFFEBE8E5)
+val Cream = Color(0xFFF7F5F3)
+val Sand = Color(0xFFEDE6DF)
+val White = Color(0xFFFDFCFB)
 
-val ErrorLight = Color(0xFFBA1A1A)
-val OnErrorLight = Color(0xFFFFFFFF)
-val ErrorContainerLight = Color(0xFFFFDAD6)
-val OnErrorContainerLight = Color(0xFF410002)
+// Functional
+val Success = Color(0xFF2D8A4E)
+val Warning = Color(0xFFC4760D)
+val Error = Color(0xFFC41E00)
 
-val BackgroundLight = Color(0xFFF6FBF2)
-val OnBackgroundLight = Color(0xFF181D18)
-val SurfaceLight = Color(0xFFF6FBF2)
-val OnSurfaceLight = Color(0xFF181D18)
-val SurfaceVariantLight = Color(0xFFDDE5D9)
-val OnSurfaceVariantLight = Color(0xFF424940)
+// ── Light Theme ────────────────────────────────────────────
 
-val OutlineLight = Color(0xFF72796F)
-val OutlineVariantLight = Color(0xFFC1C9BD)
+val PrimaryLight = Orange600
+val OnPrimaryLight = White
+val PrimaryContainerLight = Orange100
+val OnPrimaryContainerLight = Orange700
 
-val PrimaryDark = Color(0xFF89D888)
-val OnPrimaryDark = Color(0xFF00390F)
-val PrimaryContainerDark = Color(0xFF005318)
-val OnPrimaryContainerDark = Color(0xFFA4F5A2)
+val SecondaryLight = Gray700
+val OnSecondaryLight = White
+val SecondaryContainerLight = Sand
+val OnSecondaryContainerLight = Black
 
-val SecondaryDark = Color(0xFFB7CCB7)
-val OnSecondaryDark = Color(0xFF233426)
-val SecondaryContainerDark = Color(0xFF394B3B)
-val OnSecondaryContainerDark = Color(0xFFD3E8D2)
+val TertiaryLight = Success
+val OnTertiaryLight = White
+val TertiaryContainerLight = Color(0xFFB8F0C4)
+val OnTertiaryContainerLight = Color(0xFF002110)
 
-val TertiaryDark = Color(0xFFA1CED8)
-val OnTertiaryDark = Color(0xFF00363E)
-val TertiaryContainerDark = Color(0xFF1F4D56)
-val OnTertiaryContainerDark = Color(0xFFBDEAF5)
+val ErrorLight = Error
+val OnErrorLight = White
+val ErrorContainerLight = Color(0xFFFFDAD4)
+val OnErrorContainerLight = Color(0xFF410001)
 
-val ErrorDark = Color(0xFFFFB4AB)
-val OnErrorDark = Color(0xFF690005)
-val ErrorContainerDark = Color(0xFF93000A)
-val OnErrorContainerDark = Color(0xFFFFDAD6)
+val BackgroundLight = White
+val OnBackgroundLight = Black
+val SurfaceLight = White
+val OnSurfaceLight = Black
+val SurfaceVariantLight = Gray100
+val OnSurfaceVariantLight = Gray700
 
-val BackgroundDark = Color(0xFF101510)
-val OnBackgroundDark = Color(0xFFDFE4DA)
-val SurfaceDark = Color(0xFF101510)
-val OnSurfaceDark = Color(0xFFDFE4DA)
-val SurfaceVariantDark = Color(0xFF424940)
-val OnSurfaceVariantDark = Color(0xFFC1C9BD)
+val OutlineLight = Gray500
+val OutlineVariantLight = Gray300
 
-val OutlineDark = Color(0xFF8C9388)
-val OutlineVariantDark = Color(0xFF424940)
+// ── Dark Theme ─────────────────────────────────────────────
+
+val PrimaryDark = Orange500
+val OnPrimaryDark = Black
+val PrimaryContainerDark = Orange700
+val OnPrimaryContainerDark = Orange100
+
+val SecondaryDark = Gray300
+val OnSecondaryDark = Black
+val SecondaryContainerDark = Color(0xFF3D3631)
+val OnSecondaryContainerDark = Gray100
+
+val TertiaryDark = Color(0xFF7DDC8A)
+val OnTertiaryDark = Color(0xFF00391A)
+val TertiaryContainerDark = Color(0xFF1B6D35)
+val OnTertiaryContainerDark = Color(0xFFB8F0C4)
+
+val ErrorDark = Color(0xFFFFB4A9)
+val OnErrorDark = Color(0xFF690003)
+val ErrorContainerDark = Color(0xFF930006)
+val OnErrorContainerDark = Color(0xFFFFDAD4)
+
+val BackgroundDark = Black
+val OnBackgroundDark = White
+val SurfaceDark = Black
+val OnSurfaceDark = White
+val SurfaceVariantDark = Gray900
+val OnSurfaceVariantDark = Gray300
+
+val OutlineDark = Gray500
+val OutlineVariantDark = Gray700
