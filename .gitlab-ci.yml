@@ -36,10 +36,10 @@ build:debug:
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   script:
-    - ./gradlew assembleDebug
+    - ./gradlew assembleGoogleDebug
   artifacts:
     paths:
-      - app/build/outputs/apk/debug/warecache-debug.apk
+      - app/build/outputs/apk/google/debug/warecache-google-debug.apk
     expire_in: 1 week
 
 # ── Release build (tags only) ────────────────────────────────
@@ -57,10 +57,10 @@ build:release:
   script:
     - export KEYSTORE_FILE="${CI_PROJECT_DIR}/.secure_files/warecache-release.jks"
     - keytool -list -keystore "$KEYSTORE_FILE" -storepass "$KEYSTORE_PASSWORD" > /dev/null 2>&1 && echo "Keystore password OK" || { echo "Keystore password FAILED"; exit 1; }
-    - ./gradlew assembleRelease
+    - ./gradlew assembleGoogleRelease
   artifacts:
     paths:
-      - app/build/outputs/apk/release/warecache.apk
+      - app/build/outputs/apk/google/release/warecache-google.apk
     expire_in: never
 
 # ── F-Droid: build metadata + lint ───────────────────────────
@@ -88,7 +88,7 @@ include:
       source_code: https://gitlab.slant.tech/open-source/warecache/android-app
       issue_tracker: https://gitlab.slant.tech/open-source/warecache/android-app/-/issues
       subdir: app
-      gradle: "yes"
+      gradle: "fdroid"
       version_name: $CI_COMMIT_TAG
       update_check_mode: "None"
       auto_update_mode: "None"

@@ -8,6 +8,7 @@ import com.slanttech.warecache.data.model.PartSearchResult
 import com.slanttech.warecache.data.model.QrScanResult
 import com.slanttech.warecache.data.model.WcPart
 import com.slanttech.warecache.data.model.WcSensor
+import com.slanttech.warecache.scanner.BarcodeAnalyzer
 import com.slanttech.warecache.ui.scan.QrCodeParser
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,7 +42,8 @@ data class InventoryUiState(
 
 @HiltViewModel
 class InventoryViewModel @Inject constructor(
-    private val repository: WcRepository
+    private val repository: WcRepository,
+    val barcodeAnalyzer: BarcodeAnalyzer
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(InventoryUiState())

@@ -51,7 +51,8 @@ val buildRustLib by tasks.registering(Exec::class) {
 
 // Wire: cargo build runs before CMake and jniLib merging
 tasks.matching {
-    it.name.startsWith("configureCMake") || it.name.startsWith("mergeDebugJniLib") || it.name.startsWith("mergeReleaseJniLib")
+    it.name.startsWith("configureCMake") ||
+    (it.name.startsWith("merge") && it.name.contains("JniLib"))
 }.configureEach {
     dependsOn(buildRustLib)
 }
@@ -114,6 +115,12 @@ android {
         }
     }
 
+    flavorDimensions += "scanner"
+    productFlavors {
+        create("google") { dimension = "scanner" }
+        create("fdroid") { dimension = "scanner" }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -151,11 +158,10 @@ android {
     }
 
     applicationVariants.all {
-        if (buildType.name == "release") {
-            outputs.all {
-                (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl)
-                    .outputFileName = "warecache.apk"
-            }
+        val suffix = if (buildType.name == "debug") "-debug" else ""
+        outputs.all {
+            (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl)
+                .outputFileName = "warecache-${flavorName}${suffix}.apk"
         }
     }
 }
@@ -185,7 +191,8 @@ dependencies {
     implementation(libs.camerax.camera2)
     implementation(libs.camerax.lifecycle)
     implementation(libs.camerax.view)
-    implementation(libs.mlkit.barcode)
+    "googleImplementation"(libs.mlkit.barcode)
+    "fdroidImplementation"(libs.zxing.cpp)
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.security.crypto)

@@ -68,6 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.slanttech.warecache.data.model.ContainerWithSensors
 import com.slanttech.warecache.data.model.WcPart
 import com.slanttech.warecache.data.model.WcSensor
+import com.slanttech.warecache.scanner.BarcodeAnalyzer
 import com.slanttech.warecache.ui.components.BarcodeScannerDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -202,6 +203,7 @@ fun InventoryScreen(
     if (uiState.assignDialogSensor != null) {
         AssignPartBottomSheet(
             uiState = uiState,
+            barcodeAnalyzer = viewModel.barcodeAnalyzer,
             onDismiss = viewModel::dismissAssignDialog,
             onSetMode = viewModel::setAssignMode,
             onUpdateSearch = viewModel::updateAssignSearch,
@@ -420,6 +422,7 @@ private fun SensorRow(
 @Composable
 private fun AssignPartBottomSheet(
     uiState: InventoryUiState,
+    barcodeAnalyzer: BarcodeAnalyzer,
     onDismiss: () -> Unit,
     onSetMode: (AssignMode) -> Unit,
     onUpdateSearch: (String) -> Unit,
@@ -438,6 +441,7 @@ private fun AssignPartBottomSheet(
     // Scanner dialog
     if (showScanner) {
         BarcodeScannerDialog(
+            analyzer = barcodeAnalyzer,
             onBarcodeScanned = { rawValue ->
                 showScanner = false
                 onBarcodeScan(rawValue)

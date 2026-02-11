@@ -222,10 +222,11 @@ Java_com_slanttech_warecache_data_WcNative_cacheSearchPtypePartMpn(
     const char *pt = jstring_to_cstr(env, ptype);
     const char *q = jstring_to_cstr(env, query);
 
-    /* NOTE: cache_search_ptype_part_mpn uses vec_to_dptr (single-boxed Part*).
-       Downstream getters expect Part** (double-boxed). This needs a wc-api fix
-       to use vec_to_tptr instead. Until then, using elements with getter functions
-       will crash. */
+    /* cache_search_ptype_part_mpn uses vec_to_dptr (single-boxed Part*).
+       Downstream getters expect Part** (double-boxed).  We store &parts[i]
+       so that each jlong holds a Part** pointing into the outer array.
+       The outer array must NOT be freed here — it stays alive until each
+       element is freed individually via freePart(). */
     Part **parts = NULL;
     uintptr_t len = cache_search_ptype_part_mpn(cache, pt, q, &parts);
 
@@ -239,13 +240,9 @@ Java_com_slanttech_warecache_data_WcNative_cacheSearchPtypePartMpn(
     jlongArray result = (*env)->NewLongArray(env, (jsize)len);
     jlong *buf = (*env)->GetLongArrayElements(env, result, NULL);
     for (uintptr_t i = 0; i < len; i++) {
-        buf[i] = (jlong)(intptr_t)parts[i];
+        buf[i] = (jlong)(intptr_t)&parts[i];
     }
     (*env)->ReleaseLongArrayElements(env, result, buf, 0);
-
-    /* Free the outer array only, not the individual Part pointers.
-       Each Part** will be freed individually from Kotlin via freePart(). */
-    free(parts);
 
     return result;
 }
