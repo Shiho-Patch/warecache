@@ -1,3 +1,3 @@
 [submodule "wc-api"]
 	path = wc-api
-	url = git@gitlab.slant.tech:open-source/warecache/wc-api.git
+	url = https://gitlab.slant.tech/open-source/warecache/wc-api.git
