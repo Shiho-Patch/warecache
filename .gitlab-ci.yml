@@ -208,27 +208,28 @@ release:public:
   script:
     - echo "Creating release $CI_COMMIT_TAG on public repo"
     - glab auth login --hostname $CI_SERVER_HOST --job-token $CI_JOB_TOKEN
-    - glab release create v1.0.1 -r $CI_COMMIT_SHA --assets-links='
-  [
-    {
-      "name": "FDroid APK",
-      "url":"${PUBLIC_PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-fdroid.apk",
-      "link_type": "package",
-      "direct_asset_path": "/release/${CI_COMMIT_TAG}/warecache-fdroid.apk"
-    },
-    {
-      "name": "Google APK",
-      "url":"${PUBLIC_PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-google.apk",
-      "link_type": "package",
-      "direct_asset_path": "/release/${CI_COMMIT_TAG}/warecache-google.apk"
-    },
-    {
-      "name": "Google AAB",
-      "url":"${PUBLIC_PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache.aab",
-      "link_type": "package",
-      "direct_asset_path": "/release/${CI_COMMIT_TAG}/warecache.aab"
-    }
-  ]' -R $PUBLIC_REPO_PATH 
+    - | 
+        glab release create v1.0.1 -r $CI_COMMIT_SHA --assets-links='
+        [
+          {
+            "name": "FDroid APK",
+            "url":"${PUBLIC_PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-fdroid.apk",
+            "link_type": "package",
+            "direct_asset_path": "/release/${CI_COMMIT_TAG}/warecache-fdroid.apk"
+          },
+          {
+            "name": "Google APK",
+            "url":"${PUBLIC_PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-google.apk",
+            "link_type": "package",
+            "direct_asset_path": "/release/${CI_COMMIT_TAG}/warecache-google.apk"
+          },
+          {
+            "name": "Google AAB",
+            "url":"${PUBLIC_PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache.aab",
+            "link_type": "package",
+            "direct_asset_path": "/release/${CI_COMMIT_TAG}/warecache.aab"
+          }
+        ]' -R $PUBLIC_REPO_PATH 
 
   #release:
   #  tag_name: "$CI_COMMIT_TAG"
