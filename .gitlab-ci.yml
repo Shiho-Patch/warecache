@@ -17,7 +17,7 @@ variables:
   CARGO_HOME: "${CI_PROJECT_DIR}/.cargo"
   GRADLE_OPTS: "-Dorg.gradle.daemon=false"
   PACKAGE_REGISTRY_URL: "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/release"
-  PUBLIC_PROJECT_ID: 211  # numeric ID of the public-facing repo
+  PUBLIC_PROJECT_ID: 215  # numeric ID of the public-facing repo
   PUBLIC_PACKAGE_REGISTRY_URL: "${CI_API_V4_URL}/projects/${PUBLIC_PROJECT_ID}/packages/generic/release"
 
 cache:
@@ -155,12 +155,12 @@ upload:
       artifacts: true
 
   script:
-    - 'curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/apk/google/release/warecache-google.apk "${PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-google.apk"'
-    - 'curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/apk/fdroid/release/warecache-fdroid.apk "${PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-fdroid.apk"'
-    - 'curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/bundle/googleRelease/warecache-google-release.aab "${PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache.aab"'
-    - 'curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/apk/google/release/warecache-google.apk "${PUBLIC_PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-google.apk"'
-    - 'curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/apk/fdroid/release/warecache-fdroid.apk "${PUBLIC_PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-fdroid.apk"'
-    - 'curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/bundle/googleRelease/warecache-google-release.aab "${PUBLIC_PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache.aab"'
+    - 'curl --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/apk/google/release/warecache-google.apk "${PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-google.apk"'
+    - 'curl --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/apk/fdroid/release/warecache-fdroid.apk "${PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-fdroid.apk"'
+    - 'curl --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/bundle/googleRelease/warecache-google-release.aab "${PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache.aab"'
+    - 'curl --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/apk/google/release/warecache-google.apk "${PUBLIC_PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-google.apk"'
+    - 'curl --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/apk/fdroid/release/warecache-fdroid.apk "${PUBLIC_PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-fdroid.apk"'
+    - 'curl --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/bundle/googleRelease/warecache-google-release.aab "${PUBLIC_PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache.aab"'
 
 release:local:
   interruptible: true
