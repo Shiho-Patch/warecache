@@ -115,6 +115,28 @@ include:
       - if: $CI_COMMIT_TAG
 
 
+create_release_notes:
+  image: ubuntu:latest
+  rules:
+    - if: $RELEASE_RUN == "true"
+  tags:
+    - docker
+  script:
+    - apt update && apt install -y git
+    - echo "# Version ${PRJVER}" > release_notes.md
+    - echo "Automated release for $CI_COMMIT_TAG (${CI_COMMIT_SHA}) on $CI_PIPELINE_CREATED_AT" >> release_notes.md
+    - echo "## Commit Messages" >> release_notes.md
+    - export NTAGS=$(git --no-pager tag -l | wc -l)
+    - |
+      if [[ $NTAGS -gt 1 ]]; then
+        echo "$(git log $(git describe --abbrev=0 --tags $CI_COMMIT_TAG^)...${CI_COMMIT_TAG})" >> release_notes.md
+      else
+        echo "$(git log $(git describe --abbrev=0 --tags $CI_COMMIT_TAG^))" >> release_notes.md
+      fi
+  artifacts:
+    paths:
+      - release_notes.md
+
 
 upload:
   interruptible: true
