@@ -28,7 +28,7 @@ val buildRustLib by tasks.registering(Exec::class) {
         set -e
         NDK=$ndkToolchain
         JNILIBS=${jniLibs.absolutePath}
-        export RUSTFLAGS="--remap-path-prefix=${'$'}(pwd)=/build --remap-path-prefix=${'$'}{CARGO_HOME:-${'$'}HOME/.cargo}=/cargo --remap-path-prefix=${'$'}(rustc --print sysroot)=/rustc"
+        export RUSTFLAGS="--remap-path-prefix=${'$'}(pwd)=/build --remap-path-prefix=${'$'}{CARGO_HOME:-${'$'}HOME/.cargo}=/cargo --remap-path-prefix=${'$'}(rustc --print sysroot)=/rustc -C codegen-units=1"
 
         # aarch64
         CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=${'$'}NDK/aarch64-linux-android34-clang \
