@@ -28,7 +28,7 @@ cache:
     - .gradle/wrapper/
     - .cargo/registry/
     - .cargo/git/
-    - wc-api/target/
+    #- wc-api/target/
 
 # ── Debug build (default branch) ─────────────────────────────
 
