@@ -231,7 +231,7 @@ release:public:
         }
       ]
       EOF
-      - glab release create $CI_COMMIT_TAG -r $CI_COMMIT_SHA --notes-file release_notes.md --assets-links="$(cat /tmp/assets.json)" -R $PUBLIC_REPO_PATH
+      glab release create $CI_COMMIT_TAG -r $CI_COMMIT_SHA --notes-file release_notes.md --assets-links="$(cat /tmp/assets.json)" -R $PUBLIC_REPO_PATH
 
   #release:
   #  tag_name: "$CI_COMMIT_TAG"
