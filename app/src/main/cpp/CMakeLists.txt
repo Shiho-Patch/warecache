@@ -17,6 +17,8 @@ target_include_directories(warecache_jni PRIVATE
     ${WC_API_INCLUDE_DIR}
 )
 
+target_link_options(warecache_jni PRIVATE "LINKER:--build-id=none")
+
 target_link_libraries(warecache_jni
     wc_api
     log
