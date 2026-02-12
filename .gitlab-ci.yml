@@ -208,7 +208,8 @@ release:public:
   script:
     - echo "Creating release $CI_COMMIT_TAG on public repo"
     - glab auth login --hostname $CI_SERVER_HOST --job-token $CI_JOB_TOKEN
-    - cat > /tmp/assets.json <<EOF
+    - |
+      cat > /tmp/assets.json <<EOF
       [
         {
           "name": "FDroid APK",
