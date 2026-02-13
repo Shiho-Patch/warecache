@@ -1,7 +1,4 @@
 # WareCache Android CI/CD Pipeline
-#
-# Default branch: build debug APK (artifact)
-# Tagged commits:  build release APK (signed) + F-Droid submission
 
 stages:
   - test
@@ -54,6 +51,7 @@ build:debug:
   stage: build
   image: gitlab.slant.tech:5050/docker-images/android-env/android-env:36
   rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   script:
     - ./gradlew assembleGoogleDebug assembleFdroidDebug
@@ -96,6 +94,10 @@ include:
     inputs:
       stage: validate
       metadata_dir: fastlane/metadata/android
+    rules:
+      - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      - if: $CI_COMMIT_TAG
 
   - component: $CI_SERVER_FQDN/teams/engineering/cicd-components/fdroid/build@~latest
     inputs:
@@ -123,6 +125,7 @@ include:
       ndk: "27.0.12077973"
       binaries: "${PUBLIC_PACKAGE_REGISTRY_URL}/%v/warecache-fdroid.apk"
     rules:
+      - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       - if: $CI_COMMIT_TAG
 
   # Submit MR to fdroiddata (manual trigger on tags)
