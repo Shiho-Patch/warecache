@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.hilt.android)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.play.publisher)
 }
 
 /* ── Rust cross-compilation for wc-api ─────────────────────── */
@@ -182,6 +183,16 @@ android {
                 .outputFileName = "warecache-${flavorName}${suffix}.apk"
         }
     }
+}
+
+play {
+    serviceAccountCredentials.set(
+        file(System.getenv("PLAY_SERVICE_ACCOUNT") ?: "/dev/null")
+    )
+    track.set(
+        providers.gradleProperty("play.track").getOrElse("internal")
+    )
+    defaultToAppBundles.set(true)
 }
 
 dependencies {

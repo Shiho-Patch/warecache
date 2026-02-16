@@ -30,6 +30,20 @@ cache:
     - .cargo/git/
     #- wc-api/target/
 
+
+.get-secure-files:
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends glab
+    - glab auth login --job-token $CI_JOB_TOKEN --hostname $CI_SERVER_FQDN --api-protocol $CI_SERVER_PROTOCOL
+    - mkdir -p ${CI_PROJECT_DIR}/.secure_files
+    - |
+      for name in $SECURE_FILES; do
+        glab securefile download --name "$name" \
+          --path "${CI_PROJECT_DIR}/.secure_files/$name" \
+          -R $CI_PROJECT_PATH
+      done
+
+
 # ── Debug build (default branch) ─────────────────────────────
 
 build:debug:
@@ -51,16 +65,16 @@ build:debug:
 # ── Release build (tags only) ────────────────────────────────
 
 build:release:
+  extends: .get-secure-files
   interruptible: true
   tags:
     - docker
   stage: build
   image: gitlab.slant.tech:5050/docker-images/android-env/android-env:36
+  variables:
+    SECURE_FILES: "warecache-release.jks"
   rules:
     - if: $CI_COMMIT_TAG
-  before_script:
-    # Download signing keystore from GitLab secure files
-    - curl -s https://gitlab.com/gitlab-org/incubation-engineering/mobile-devops/download-secure-files/-/raw/main/installer | bash
   script:
     - export KEYSTORE_FILE="${CI_PROJECT_DIR}/.secure_files/warecache-release.jks"
     - keytool -list -keystore "$KEYSTORE_FILE" -storepass "$KEYSTORE_PASSWORD" > /dev/null 2>&1 && echo "Keystore password OK" || { echo "Keystore password FAILED"; exit 1; }
@@ -245,3 +259,41 @@ release:public:
   #        url: "${PUBLIC_PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-google.apk"
   #      - name: 'Google AAB'
   #        url: "${PUBLIC_PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache.aab"
+
+# ── Google Play Store ────────────────────────────────────────
+
+publish:play:
+  extends: .get-secure-files
+  stage: deploy
+  image: gitlab.slant.tech:5050/docker-images/android-env/android-env:36
+  variables:
+    SECURE_FILES: "warecache-release.jks play-service-account.json"
+  tags:
+    - docker
+  rules:
+    - if: $CI_COMMIT_TAG
+  needs:
+    - job: build:release
+      artifacts: true
+  script:
+    - export KEYSTORE_FILE="${CI_PROJECT_DIR}/.secure_files/warecache-release.jks"
+    - export PLAY_SERVICE_ACCOUNT="${CI_PROJECT_DIR}/.secure_files/play-service-account.json"
+    - ./gradlew publishGoogleReleaseBundle
+
+promote:play-production:
+  extends: .get-secure-files
+  stage: deploy
+  image: gitlab.slant.tech:5050/docker-images/android-env/android-env:36
+  variables:
+    SECURE_FILES: "play-service-account.json"
+  tags:
+    - docker
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: manual
+      allow_failure: true
+  needs:
+    - job: publish:play
+  script:
+    - export PLAY_SERVICE_ACCOUNT="${CI_PROJECT_DIR}/.secure_files/play-service-account.json"
+    - ./gradlew promoteGoogleReleaseArtifact -Pplay.track=production
