@@ -91,6 +91,9 @@ class ScanViewModel @Inject constructor(
             _uiState.update { it.copy(isSearching = true, errorMessage = null) }
 
             try {
+                // Sync latest data from server before searching
+                repository.syncIfNeeded()
+
                 val results = repository.searchPartsByMpnWithSensors(
                     partType = state.selectedPartType,
                     query = state.searchQuery

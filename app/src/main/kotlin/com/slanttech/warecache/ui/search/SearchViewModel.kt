@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.slanttech.warecache.data.WcRepository
 import com.slanttech.warecache.data.model.PartSearchResult
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,11 +19,12 @@ data class SearchUiState(
     val filteredPartTypes: List<String> = emptyList(),
     val partTypeQuery: String = "",
     val searchQuery: String = "",
-    val isSearching: Boolean = false,
-    val searchResults: List<PartSearchResult> = emptyList(),
-    val hasSearched: Boolean = false,
+    val allParts: List<PartSearchResult> = emptyList(),
+    val displayedParts: List<PartSearchResult> = emptyList(),
+    val isLoadingParts: Boolean = false,
     val errorMessage: String? = null,
-    val isLoadingPartTypes: Boolean = false
+    val isLoadingPartTypes: Boolean = false,
+    val isRefreshing: Boolean = false
 )
 
 @HiltViewModel
@@ -33,27 +35,31 @@ class SearchViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(SearchUiState())
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
 
-    init {
-        loadPartTypes()
-    }
+    private var refreshJob: Job? = null
 
-    private fun loadPartTypes() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingPartTypes = true) }
+    init {
+        // Load local data immediately; LaunchedEffect will sync on screen entry
+        refreshJob = viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingPartTypes = true, isLoadingParts = true) }
             try {
                 val types = repository.getPartTypeNames()
+                val allParts = repository.getAllPartsWithSensors()
                 _uiState.update {
                     it.copy(
                         availablePartTypes = types,
                         filteredPartTypes = types,
-                        isLoadingPartTypes = false
+                        allParts = allParts,
+                        displayedParts = allParts,
+                        isLoadingPartTypes = false,
+                        isLoadingParts = false
                     )
                 }
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
                         isLoadingPartTypes = false,
-                        errorMessage = "Failed to load part types: ${e.message}"
+                        isLoadingParts = false,
+                        errorMessage = "Failed to load parts: ${e.message}"
                     )
                 }
             }
@@ -75,13 +81,9 @@ class SearchViewModel @Inject constructor(
 
     fun selectPartType(partType: String) {
         _uiState.update {
-            it.copy(
-                selectedPartType = partType,
-                partTypeQuery = partType,
-                hasSearched = false,
-                searchResults = emptyList()
-            )
+            it.copy(selectedPartType = partType, partTypeQuery = partType)
         }
+        filterParts()
     }
 
     fun clearPartType() {
@@ -89,58 +91,64 @@ class SearchViewModel @Inject constructor(
             it.copy(
                 selectedPartType = null,
                 partTypeQuery = "",
-                filteredPartTypes = it.availablePartTypes,
-                hasSearched = false,
-                searchResults = emptyList()
+                filteredPartTypes = it.availablePartTypes
             )
         }
+        filterParts()
     }
 
     fun updateSearchQuery(query: String) {
         _uiState.update { it.copy(searchQuery = query) }
-    }
-
-    fun search() {
-        val state = _uiState.value
-        val partType = state.selectedPartType
-        if (state.searchQuery.isBlank()) {
-            _uiState.update { it.copy(errorMessage = "Enter a search query") }
-            return
-        }
-
-        viewModelScope.launch {
-            _uiState.update { it.copy(isSearching = true, errorMessage = null) }
-            try {
-                val results = repository.searchPartsByMpnWithSensors(
-                    partType = partType,
-                    query = state.searchQuery
-                )
-                _uiState.update {
-                    it.copy(
-                        isSearching = false,
-                        searchResults = results,
-                        hasSearched = true
-                    )
-                }
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(
-                        isSearching = false,
-                        errorMessage = "Search failed: ${e.message}"
-                    )
-                }
-            }
-        }
+        filterParts()
     }
 
     fun clearSearch() {
-        _uiState.update {
-            it.copy(
-                searchQuery = "",
-                searchResults = emptyList(),
-                hasSearched = false,
-                errorMessage = null
-            )
+        _uiState.update { it.copy(searchQuery = "", errorMessage = null) }
+        filterParts()
+    }
+
+    private fun filterParts() {
+        _uiState.update { state ->
+            val filtered = state.allParts.filter { result ->
+                val matchesType = state.selectedPartType == null ||
+                    result.part.partType == state.selectedPartType
+                val matchesQuery = state.searchQuery.isBlank() ||
+                    result.part.mpn.contains(state.searchQuery, ignoreCase = true) ||
+                    result.part.manufacturer.contains(state.searchQuery, ignoreCase = true)
+                matchesType && matchesQuery
+            }
+            state.copy(displayedParts = filtered)
+        }
+    }
+
+    /** Sync from server if needed, then reload all parts and part types, re-filter.
+     *  Waits for any in-progress load to finish first to avoid concurrent native access.
+     *  @param showIndicator true for user-initiated pull-to-refresh, false for silent auto-sync. */
+    fun syncAndRefresh(showIndicator: Boolean = true) {
+        val previousJob = refreshJob
+        refreshJob = viewModelScope.launch {
+            // Wait for any prior load/refresh to complete before starting another
+            previousJob?.join()
+
+            if (showIndicator) _uiState.update { it.copy(isRefreshing = true) }
+            try {
+                repository.syncIfNeeded()
+                val types = repository.getPartTypeNames()
+                val allParts = repository.getAllPartsWithSensors()
+                _uiState.update {
+                    it.copy(
+                        availablePartTypes = types,
+                        filteredPartTypes = if (it.partTypeQuery.isBlank()) types
+                            else types.filter { t -> t.contains(it.partTypeQuery, ignoreCase = true) },
+                        allParts = allParts
+                    )
+                }
+                filterParts()
+            } catch (_: Exception) {
+                // Quiet failure — background refresh
+            } finally {
+                _uiState.update { it.copy(isRefreshing = false) }
+            }
         }
     }
 

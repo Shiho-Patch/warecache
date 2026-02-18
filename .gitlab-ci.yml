@@ -94,7 +94,7 @@ include:
   - component: $CI_SERVER_FQDN/teams/engineering/cicd-components/fdroid/validate@~latest
     inputs:
       stage: validate
-      metadata_dir: app/src/main/fastlane/metadata/android
+      metadata_dir: fastlane/metadata/android
 
   - component: $CI_SERVER_FQDN/teams/engineering/cicd-components/fdroid/build@~latest
     inputs:

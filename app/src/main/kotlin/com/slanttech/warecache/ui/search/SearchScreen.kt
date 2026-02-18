@@ -16,12 +16,14 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,173 +67,187 @@ fun SearchScreen(
         }
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        Column(
+    // Auto-sync when screen becomes visible (tab switch) — silent, no spinner
+    LaunchedEffect(Unit) {
+        viewModel.syncAndRefresh(showIndicator = false)
+    }
+
+    PullToRefreshBox(
+        isRefreshing = uiState.isRefreshing,
+        onRefresh = { viewModel.syncAndRefresh() },
+        modifier = modifier.fillMaxSize()
+    ) {
+        LazyColumn(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = "Part Search",
-                style = MaterialTheme.typography.headlineSmall
-            )
+            // Header + search controls
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "Part Search",
+                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.padding(top = 16.dp)
+                    )
 
-            ExposedDropdownMenuBox(
-                expanded = partTypeExpanded,
-                onExpandedChange = { partTypeExpanded = it }
-            ) {
-                OutlinedTextField(
-                    value = uiState.partTypeQuery,
-                    onValueChange = { query ->
-                        viewModel.updatePartTypeQuery(query)
-                        partTypeExpanded = true
-                    },
-                    label = { Text("Part Type (optional)") },
-                    placeholder = { Text("All part types") },
-                    singleLine = true,
-                    trailingIcon = {
-                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = partTypeExpanded)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .menuAnchor(MenuAnchorType.PrimaryEditable)
-                )
+                    ExposedDropdownMenuBox(
+                        expanded = partTypeExpanded,
+                        onExpandedChange = { partTypeExpanded = it }
+                    ) {
+                        OutlinedTextField(
+                            value = uiState.partTypeQuery,
+                            onValueChange = { query ->
+                                viewModel.updatePartTypeQuery(query)
+                                partTypeExpanded = true
+                            },
+                            label = { Text("Part Type (optional)") },
+                            placeholder = { Text("All part types") },
+                            singleLine = true,
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = partTypeExpanded)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor(MenuAnchorType.PrimaryEditable)
+                        )
 
-                ExposedDropdownMenu(
-                    expanded = partTypeExpanded,
-                    onDismissRequest = { partTypeExpanded = false }
-                ) {
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                "All part types",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                        ExposedDropdownMenu(
+                            expanded = partTypeExpanded,
+                            onDismissRequest = { partTypeExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        "All part types",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                onClick = {
+                                    viewModel.clearPartType()
+                                    partTypeExpanded = false
+                                    focusManager.clearFocus()
+                                }
+                            )
+                            uiState.filteredPartTypes.forEach { type ->
+                                DropdownMenuItem(
+                                    text = { Text(type) },
+                                    onClick = {
+                                        viewModel.selectPartType(type)
+                                        partTypeExpanded = false
+                                        focusManager.clearFocus()
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = uiState.searchQuery,
+                        onValueChange = viewModel::updateSearchQuery,
+                        label = { Text("MPN Search") },
+                        placeholder = { Text("Filter by part number or manufacturer") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Filled.Search,
+                                contentDescription = "Search"
                             )
                         },
-                        onClick = {
-                            viewModel.clearPartType()
-                            partTypeExpanded = false
-                            focusManager.clearFocus()
-                        }
-                    )
-                    uiState.filteredPartTypes.forEach { type ->
-                        DropdownMenuItem(
-                            text = { Text(type) },
-                            onClick = {
-                                viewModel.selectPartType(type)
-                                partTypeExpanded = false
-                                focusManager.clearFocus()
+                        trailingIcon = {
+                            if (uiState.searchQuery.isNotEmpty()) {
+                                IconButton(onClick = viewModel::clearSearch) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Clear,
+                                        contentDescription = "Clear"
+                                    )
+                                }
                             }
+                        },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(
+                            onDone = { focusManager.clearFocus() }
+                        )
+                    )
+
+                    if (uiState.isLoadingPartTypes) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Loading part types...")
+                        }
+                    }
+                }
+            }
+
+            // Results section
+            if (uiState.isLoadingParts) {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        CircularProgressIndicator()
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text("Loading parts...")
+                    }
+                }
+            } else if (uiState.displayedParts.isEmpty()) {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "No parts found",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Try a different filter or pull to refresh.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                }
-            }
-
-            OutlinedTextField(
-                value = uiState.searchQuery,
-                onValueChange = viewModel::updateSearchQuery,
-                label = { Text("MPN Search") },
-                placeholder = { Text("Enter manufacturer part number") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Filled.Search,
-                        contentDescription = "Search"
-                    )
-                },
-                trailingIcon = {
-                    if (uiState.searchQuery.isNotEmpty()) {
-                        IconButton(onClick = viewModel::clearSearch) {
-                            Icon(
-                                imageVector = Icons.Filled.Clear,
-                                contentDescription = "Clear"
-                            )
-                        }
-                    }
-                },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(
-                    onSearch = {
-                        focusManager.clearFocus()
-                        viewModel.search()
-                    }
-                )
-            )
-
-            if (uiState.isLoadingPartTypes) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Loading part types...")
-                }
-            }
-        }
-
-        if (uiState.isSearching) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                CircularProgressIndicator()
-                Spacer(modifier = Modifier.height(8.dp))
-                Text("Searching...")
-            }
-        } else if (uiState.hasSearched) {
-            if (uiState.searchResults.isEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "No results found",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Try a different search query or part type.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             } else {
-                Text(
-                    text = "${uiState.searchResults.size} result(s)",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
+                item {
+                    Text(
+                        text = "${uiState.displayedParts.size} part(s)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(uiState.searchResults) { result ->
-                        SearchResultCard(
-                            result = result,
-                            onClick = { onNavigateToDetail(result.part.partType, result.part.ipn) }
-                        )
-                    }
-
-                    item { Spacer(modifier = Modifier.height(8.dp)) }
+                items(
+                    uiState.displayedParts,
+                    key = { "${it.part.partType}:${it.part.ipn}" }
+                ) { result ->
+                    SearchResultCard(
+                        result = result,
+                        onClick = { onNavigateToDetail(result.part.partType, result.part.ipn) }
+                    )
                 }
             }
+
+            item { Spacer(modifier = Modifier.height(8.dp)) }
         }
 
         SnackbarHost(
             hostState = snackbarHostState,
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(16.dp)
         )
     }
 }
@@ -286,11 +302,20 @@ private fun SearchResultCard(
                     text = "IPN: ${part.ipn}",
                     style = MaterialTheme.typography.bodySmall
                 )
-                Text(
-                    text = "Qty: ${part.quantity}",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Filled.Inventory2,
+                        contentDescription = "Quantity",
+                        modifier = Modifier.size(14.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Text(
+                        text = "${part.quantity}",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
                 Text(
                     text = part.lifecycle.displayName(),
                     style = MaterialTheme.typography.bodySmall,
@@ -317,11 +342,20 @@ private fun SearchResultCard(
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.weight(1f)
                         )
-                        Text(
-                            text = "Qty: ${sensor.quantity}",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Medium
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Filled.Inventory2,
+                                contentDescription = "Quantity",
+                                modifier = Modifier.size(12.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = "${sensor.quantity}",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
                     }
                 }
             }

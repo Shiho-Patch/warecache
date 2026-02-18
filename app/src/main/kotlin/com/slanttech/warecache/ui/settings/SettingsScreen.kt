@@ -17,7 +17,6 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.ButtonDefaults
@@ -27,6 +26,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -52,6 +52,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.slanttech.warecache.ui.theme.ThemeMode
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     modifier: Modifier = Modifier,
@@ -75,48 +76,56 @@ fun SettingsScreen(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    // Auto-sync when screen becomes visible (tab switch) — silent, no spinner
+    LaunchedEffect(Unit) {
+        viewModel.syncAndRefresh(showIndicator = false)
+    }
+
+    PullToRefreshBox(
+        isRefreshing = uiState.isRefreshing,
+        onRefresh = { viewModel.syncAndRefresh() },
+        modifier = modifier.fillMaxSize()
     ) {
-        Text(
-            text = "Settings",
-            style = MaterialTheme.typography.headlineSmall
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                text = "Settings",
+                style = MaterialTheme.typography.headlineSmall
+            )
 
-        TokenStatusCard(
-            isExpired = uiState.isTokenExpired,
-            remainingFormatted = viewModel.formatTokenStatus(),
-            isLoading = uiState.isLoading
-        )
+            TokenStatusCard(
+                isExpired = uiState.isTokenExpired,
+                remainingFormatted = viewModel.formatTokenStatus(),
+                isLoading = uiState.isLoading
+            )
 
-        SyncStatusCard(
-            lastSyncTime = uiState.lastSyncTime,
-            syncNeeded = uiState.syncNeeded,
-            cacheStatus = uiState.cacheStatus,
-            isSyncing = uiState.isSyncing,
-            isBackgroundSyncing = uiState.isBackgroundSyncing,
-            isLoading = uiState.isLoading,
-            onSyncClick = viewModel::syncNow,
-            onRefreshClick = viewModel::refreshStatus
-        )
+            SyncStatusCard(
+                lastCheckedTime = uiState.lastCheckedTime,
+                lastUpdatedTime = uiState.lastUpdatedTime,
+                syncNeeded = uiState.syncNeeded,
+                cacheStatus = uiState.cacheStatus,
+                isLoading = uiState.isLoading
+            )
 
-        ThemeCard(
-            currentMode = uiState.themeMode,
-            onModeSelected = viewModel::setThemeMode
-        )
+            ThemeCard(
+                currentMode = uiState.themeMode,
+                onModeSelected = viewModel::setThemeMode
+            )
 
-        LogoutCard(
-            onLogout = {
-                viewModel.logout()
-                onLogout()
-            }
-        )
+            LogoutCard(
+                onLogout = {
+                    viewModel.logout()
+                    onLogout()
+                }
+            )
 
-        SnackbarHost(hostState = snackbarHostState)
+            SnackbarHost(hostState = snackbarHostState)
+        }
     }
 }
 
@@ -205,46 +214,26 @@ private fun TokenStatusCard(
 
 @Composable
 private fun SyncStatusCard(
-    lastSyncTime: String,
+    lastCheckedTime: String,
+    lastUpdatedTime: String,
     syncNeeded: Boolean,
     cacheStatus: Boolean,
-    isSyncing: Boolean,
-    isBackgroundSyncing: Boolean,
-    isLoading: Boolean,
-    onSyncClick: () -> Unit,
-    onRefreshClick: () -> Unit
+    isLoading: Boolean
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Filled.Sync,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Sync Status",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                IconButtonCompat(
-                    onClick = onRefreshClick,
-                    enabled = !isLoading
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Refresh,
-                        contentDescription = "Refresh",
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Filled.Sync,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Sync Status",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -257,12 +246,30 @@ private fun SyncStatusCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Last sync",
+                        text = "Last checked",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = lastSyncTime,
+                        text = lastCheckedTime,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Last updated",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = lastUpdatedTime,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )
@@ -300,48 +307,12 @@ private fun SyncStatusCard(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = "Data syncs automatically every 60 seconds." +
-                        if (isBackgroundSyncing) " Syncing now\u2026" else "",
+                    text = "Pull down to refresh data from the server.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    OutlinedButton(
-                        onClick = onSyncClick,
-                        enabled = !isSyncing && !isBackgroundSyncing
-                    ) {
-                        if (isSyncing) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                        }
-                        Text(if (isSyncing) "Syncing\u2026" else "Sync Now")
-                    }
-                }
             }
         }
-    }
-}
-
-@Composable
-private fun IconButtonCompat(
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-    content: @Composable () -> Unit
-) {
-    androidx.compose.material3.IconButton(
-        onClick = onClick,
-        enabled = enabled
-    ) {
-        content()
     }
 }
 

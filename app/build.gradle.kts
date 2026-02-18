@@ -80,7 +80,7 @@ android {
 
     defaultConfig {
         applicationId = "com.slanttech.warecache"
-        minSdk = 34
+        minSdk = 31
         targetSdk = 36
         versionCode = computedVersionCode
         versionName = gitTag
@@ -133,8 +133,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            if (System.getenv("KEYSTORE_FILE") != null) {
-                signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (System.getenv("KEYSTORE_FILE") != null) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
             }
             externalNativeBuild {
                 cmake {

@@ -24,7 +24,8 @@ data class LoginUiState(
     val errorMessage: String? = null,
     val isLoggedIn: Boolean = false,
     val serverReachable: Boolean? = null,
-    val checkingServer: Boolean = false
+    val checkingServer: Boolean = false,
+    val isCheckingSession: Boolean = true
 )
 
 private object PrefKeys {
@@ -46,6 +47,7 @@ class AuthViewModel @Inject constructor(
 
     init {
         loadSavedCredentials()
+        tryRestoreSession()
     }
 
     private fun loadSavedCredentials() {
@@ -63,6 +65,63 @@ class AuthViewModel @Inject constructor(
                 apiVersion = savedVersion,
                 username = savedUsername
             )
+        }
+    }
+
+    /**
+     * Attempt to restore a previous session from the on-disk cache.
+     * Uses cache_get_status (the Rust AtomicBool) to check if the
+     * loaded cache already has a valid login — avoids a network round-trip.
+     */
+    private fun tryRestoreSession() {
+        val state = _uiState.value
+        if (state.serverUrl.isBlank()) {
+            _uiState.update { it.copy(isCheckingSession = false) }
+            return
+        }
+
+        viewModelScope.launch {
+            try {
+                val config = buildConfig()
+
+                // Create the native cache structure so we can load into it
+                if (!repository.isInitialized) {
+                    val created = repository.createCache(config)
+                    if (!created) {
+                        _uiState.update { it.copy(isCheckingSession = false) }
+                        return@launch
+                    }
+                }
+
+                // Load persisted cache from disk
+                val loaded = repository.loadCacheFromDisk()
+                if (!loaded) {
+                    _uiState.update { it.copy(isCheckingSession = false) }
+                    return@launch
+                }
+
+                // Check the logged_in flag restored from disk
+                val loggedIn = repository.getCacheStatus()
+                if (!loggedIn) {
+                    _uiState.update { it.copy(isCheckingSession = false) }
+                    return@launch
+                }
+
+                // Token present — check it hasn't expired
+                val expired = repository.isTokenExpired()
+                if (expired) {
+                    _uiState.update { it.copy(isCheckingSession = false) }
+                    return@launch
+                }
+
+                // Valid session — go straight to main
+
+                _uiState.update {
+                    it.copy(isCheckingSession = false, isLoggedIn = true)
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(isCheckingSession = false) }
+            }
         }
     }
 
@@ -211,7 +270,7 @@ class AuthViewModel @Inject constructor(
                 saveCredentials()
                 repository.updateLocal()
                 repository.saveCacheToDisk()
-                repository.startBackgroundSync()
+
                 _uiState.update {
                     it.copy(isLoading = false, isLoggedIn = true)
                 }

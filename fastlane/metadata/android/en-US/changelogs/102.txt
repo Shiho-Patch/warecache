@@ -1,0 +1,5 @@
+Updating refresh, view handling
+
+- Refresh from pulldown on screen
+- Display parts, use part type and search as a filter
+- Removing manual refresh in settings

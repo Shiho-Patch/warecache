@@ -18,16 +18,15 @@ import javax.inject.Inject
 
 data class SettingsUiState(
     val isTokenExpired: Boolean = false,
-    val lastSyncTime: String = "Never",
-    val lastSyncEpoch: Long = 0,
-    val isSyncing: Boolean = false,
-    val isBackgroundSyncing: Boolean = false,
+    val lastCheckedTime: String = "Never",
+    val lastUpdatedTime: String = "Never",
     val syncNeeded: Boolean = false,
     val cacheStatus: Boolean = false,
     val errorMessage: String? = null,
     val successMessage: String? = null,
     val isLoading: Boolean = true,
-    val themeMode: ThemeMode = ThemeMode.AUTO
+    val themeMode: ThemeMode = ThemeMode.AUTO,
+    val isRefreshing: Boolean = false
 )
 
 @HiltViewModel
@@ -42,19 +41,16 @@ class SettingsViewModel @Inject constructor(
     init {
         refreshStatus()
         viewModelScope.launch {
-            repository.isSyncing.collect { syncing ->
-                _uiState.update { it.copy(isBackgroundSyncing = syncing) }
+            repository.lastCheckedEpoch.collect { epoch ->
+                if (epoch > 0) {
+                    _uiState.update { it.copy(lastCheckedTime = formatTimestamp(epoch)) }
+                }
             }
         }
         viewModelScope.launch {
-            repository.lastSyncEpoch.collect { epoch ->
+            repository.lastUpdatedEpoch.collect { epoch ->
                 if (epoch > 0) {
-                    _uiState.update {
-                        it.copy(
-                            lastSyncTime = formatTimestamp(epoch),
-                            lastSyncEpoch = epoch
-                        )
-                    }
+                    _uiState.update { it.copy(lastUpdatedTime = formatTimestamp(epoch)) }
                 }
             }
         }
@@ -70,7 +66,6 @@ class SettingsViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true) }
             try {
                 val expired = repository.isTokenExpired()
-                val lastSync = repository.getLastSyncTime()
                 val syncNeeded = repository.checkSyncNeeded()
                 val status = repository.getCacheStatus()
 
@@ -78,8 +73,6 @@ class SettingsViewModel @Inject constructor(
                     it.copy(
                         isLoading = false,
                         isTokenExpired = expired,
-                        lastSyncTime = formatTimestamp(lastSync),
-                        lastSyncEpoch = lastSync,
                         syncNeeded = syncNeeded,
                         cacheStatus = status
                     )
@@ -95,36 +88,31 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun syncNow() {
+    /** Sync from server if needed, then refresh status display. */
+    /** @param showIndicator true for user-initiated pull-to-refresh, false for silent auto-sync. */
+    fun syncAndRefresh(showIndicator: Boolean = true) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isSyncing = true, errorMessage = null) }
+            if (showIndicator) _uiState.update { it.copy(isRefreshing = true) }
             try {
-                repository.updateLocal()
-                val syncResult = repository.syncIncremental()
-                if (syncResult) {
-                    repository.saveCacheToDisk()
-                    _uiState.update {
-                        it.copy(
-                            isSyncing = false,
-                            successMessage = "Sync completed successfully"
-                        )
-                    }
-                    refreshStatus()
-                } else {
-                    _uiState.update {
-                        it.copy(
-                            isSyncing = false,
-                            errorMessage = "Sync failed"
-                        )
-                    }
-                }
-            } catch (e: Exception) {
+                repository.syncIfNeeded()
+            } catch (_: Exception) {
+                // Quiet failure
+            }
+            // Refresh status regardless of sync outcome
+            try {
+                val expired = repository.isTokenExpired()
+                val syncNeeded = repository.checkSyncNeeded()
+                val status = repository.getCacheStatus()
                 _uiState.update {
                     it.copy(
-                        isSyncing = false,
-                        errorMessage = "Sync error: ${e.message}"
+                        isRefreshing = false,
+                        isTokenExpired = expired,
+                        syncNeeded = syncNeeded,
+                        cacheStatus = status
                     )
                 }
+            } catch (_: Exception) {
+                _uiState.update { it.copy(isRefreshing = false) }
             }
         }
     }

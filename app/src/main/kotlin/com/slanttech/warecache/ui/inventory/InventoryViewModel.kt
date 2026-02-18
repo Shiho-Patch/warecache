@@ -37,7 +37,8 @@ data class InventoryUiState(
     val isSearchingParts: Boolean = false,
     val isLoadingBrowse: Boolean = false,
     val errorMessage: String? = null,
-    val successMessage: String? = null
+    val successMessage: String? = null,
+    val isRefreshing: Boolean = false
 )
 
 @HiltViewModel
@@ -282,6 +283,34 @@ class InventoryViewModel @Inject constructor(
                     it.copy(
                         isAssigning = false,
                         errorMessage = "Reset failed: ${e.message}"
+                    )
+                }
+            }
+        }
+    }
+
+    /** Sync from server if needed, then reload local data.
+     *  @param showIndicator true for user-initiated pull-to-refresh (shows spinner),
+     *                       false for silent background sync (tab switch, etc.) */
+    fun syncAndReload(showIndicator: Boolean = true) {
+        viewModelScope.launch {
+            if (showIndicator) _uiState.update { it.copy(isRefreshing = true) }
+            try {
+                repository.syncIfNeeded()
+                val containers = repository.getContainersWithSensors()
+                val partTypes = repository.getPartTypeNames()
+                _uiState.update {
+                    it.copy(
+                        isRefreshing = false,
+                        containers = containers,
+                        availablePartTypes = partTypes
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isRefreshing = false,
+                        errorMessage = if (showIndicator) "Refresh failed: ${e.message}" else null
                     )
                 }
             }

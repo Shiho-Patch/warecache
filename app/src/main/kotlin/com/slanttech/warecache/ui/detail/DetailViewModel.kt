@@ -34,7 +34,7 @@ class DetailViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
 
             try {
-                val results = repository.searchPartsByMpn(partType, "")
+                val results = repository.getAllPartsForType(partType)
                 val part = results.find { it.ipn == ipn }
 
                 if (part == null) {

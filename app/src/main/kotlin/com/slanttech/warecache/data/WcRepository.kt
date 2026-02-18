@@ -1,7 +1,6 @@
 package com.slanttech.warecache.data
 
 import android.content.Context
-import android.util.Log
 import com.slanttech.warecache.data.model.ContainerWithSensors
 import com.slanttech.warecache.data.model.DistributorListing
 import com.slanttech.warecache.data.model.Lifecycle
@@ -14,16 +13,10 @@ import com.slanttech.warecache.data.model.WcContainer
 import com.slanttech.warecache.data.model.WcPart
 import com.slanttech.warecache.data.model.WcSensor
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -40,30 +33,17 @@ class WcRepository @Inject constructor(
     private val mutex = Mutex()
     private var currentConfig: ServerConfig? = null
 
-    private val syncScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-    private var syncJob: Job? = null
-
     private val _sessionExpired = MutableStateFlow(false)
     val sessionExpired: StateFlow<Boolean> = _sessionExpired.asStateFlow()
 
-    private val _isSyncing = MutableStateFlow(false)
-    val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
+    private val _lastCheckedEpoch = MutableStateFlow(0L)
+    val lastCheckedEpoch: StateFlow<Long> = _lastCheckedEpoch.asStateFlow()
 
-    private val _lastSyncEpoch = MutableStateFlow(0L)
-    val lastSyncEpoch: StateFlow<Long> = _lastSyncEpoch.asStateFlow()
-
-    private var consecutiveSyncFailures = 0
-    private var syncCycleCount = 0
-
-    companion object {
-        private const val TAG = "WcRepository"
-        private const val SYNC_INTERVAL_MS = 60_000L // 1 minute
-        private const val HEALTHCHECK_EVERY_N_CYCLES = 5 // every 5 minutes
-        private const val MAX_CONSECUTIVE_FAILURES = 3
-    }
+    private val _lastUpdatedEpoch = MutableStateFlow(0L)
+    val lastUpdatedEpoch: StateFlow<Long> = _lastUpdatedEpoch.asStateFlow()
 
     private val cacheFilePath: String
-        get() = File(context.filesDir, "warecache_data.bin").absolutePath
+        get() = File(context.cacheDir, "warecache_data.bin").absolutePath
 
     val isInitialized: Boolean
         get() = cachePtr != 0L
@@ -106,8 +86,10 @@ class WcRepository @Inject constructor(
                 return@withContext false
             }
 
-            // Fresh server data is authoritative — don't overwrite with stale disk cache.
-            // Disk cache is only useful as a fallback before login (via loadCacheFromDisk).
+            // Seed timestamps — full init is both a check and an update
+            val now = System.currentTimeMillis() / 1000
+            _lastCheckedEpoch.value = now
+            _lastUpdatedEpoch.value = now
             true
         }
     }
@@ -179,7 +161,15 @@ class WcRepository @Inject constructor(
             requireCache()
             val cacheFile = File(cacheFilePath)
             if (!cacheFile.exists()) return@withContext false
-            native.cacheLoadFromFile(cachePtr, cacheFilePath)
+            val loaded = native.cacheLoadFromFile(cachePtr, cacheFilePath)
+            if (loaded) {
+                // Seed "last updated" from the server-side sync time stored in cache
+                val serverSyncTime = native.cacheGetLastSyncTime(cachePtr)
+                if (serverSyncTime > 0) {
+                    _lastUpdatedEpoch.value = serverSyncTime
+                }
+            }
+            loaded
         }
     }
 
@@ -208,6 +198,41 @@ class WcRepository @Inject constructor(
         }
     }
 
+    /** Check if server has changes and sync incrementally if needed.
+     *  Returns true if new data was pulled, false if already up-to-date. */
+    suspend fun syncIfNeeded(): Boolean = withContext(Dispatchers.IO) {
+        if (cachePtr == 0L) return@withContext false
+        val needed = mutex.withLock {
+            if (cachePtr == 0L) return@withLock false
+            native.cacheCheckSyncNeeded(cachePtr)
+        }
+        val now = System.currentTimeMillis() / 1000
+        _lastCheckedEpoch.value = now
+        if (!needed) return@withContext false
+        val result = mutex.withLock {
+            if (cachePtr == 0L) return@withLock false
+            val synced = native.cacheSyncIncremental(cachePtr)
+            if (synced) {
+                native.cacheUpdateLocal(cachePtr)
+                native.cacheDumpToFile(cachePtr, cacheFilePath)
+            }
+            synced
+        }
+        if (result) {
+            _lastUpdatedEpoch.value = now
+        } else {
+            // Sync failed — check if token expired and trigger session expiry
+            val expired = mutex.withLock {
+                if (cachePtr == 0L) return@withLock true
+                native.cacheIsTokenExpired(cachePtr)
+            }
+            if (expired) {
+                _sessionExpired.value = true
+            }
+        }
+        result
+    }
+
     suspend fun getPartTypeNames(): List<String> = withContext(Dispatchers.IO) {
         mutex.withLock {
             requireCache()
@@ -228,10 +253,14 @@ class WcRepository @Inject constructor(
     ): List<WcPart> = withContext(Dispatchers.IO) {
         mutex.withLock {
             requireCache()
-            val partPtrs = native.cacheSearchPtypePartMpn(cachePtr, partType, query)
-            val parts = partPtrs.map { ptr -> extractPart(ptr) }
-            partPtrs.forEach { ptr -> native.freePart(ptr) }
-            parts
+            val partPtrs = native.cachePtypeGetAllParts(cachePtr, partType)
+            val parts = partPtrs.map { ptr ->
+                val part = extractPart(ptr)
+                native.freePart(ptr)
+                part
+            }
+            if (query.isBlank()) parts
+            else parts.filter { it.mpn.contains(query, ignoreCase = true) }
         }
     }
 
@@ -254,7 +283,7 @@ class WcRepository @Inject constructor(
             val partPtrs = if (partType.isNullOrBlank()) {
                 native.cacheSearchAllPartMpn(cachePtr, query)
             } else {
-                native.cacheSearchPtypePartMpn(cachePtr, partType, query)
+                native.cachePtypeGetAllParts(cachePtr, partType)
             }
             val results = partPtrs.map { ptr ->
                 val part = extractPart(ptr)
@@ -262,7 +291,8 @@ class WcRepository @Inject constructor(
                 val sensors = loadSensorsForPart(part.partType, part.ipn)
                 PartSearchResult(part = part, sensors = sensors)
             }
-            results
+            if (partType.isNullOrBlank() || query.isBlank()) results
+            else results.filter { it.part.mpn.contains(query, ignoreCase = true) }
         }
     }
 
@@ -357,6 +387,26 @@ class WcRepository @Inject constructor(
         }
     }
 
+    /** Load every part across all part types, with their sensors.
+     *  Uses cachePtypeGetAllParts (vec_to_tptr / Part***) which returns
+     *  individually heap-allocated Part** safe for freePart().
+     *  Uses extractPartBasic to skip distributor/info field extraction. */
+    suspend fun getAllPartsWithSensors(): List<PartSearchResult> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            requireCache()
+            val types = native.cacheGetPartTypeNames(cachePtr).toList()
+            types.flatMap { type ->
+                val partPtrs = native.cachePtypeGetAllParts(cachePtr, type)
+                partPtrs.map { ptr ->
+                    val part = extractPartBasic(ptr)
+                    native.freePart(ptr)
+                    val sensors = loadSensorsForPart(part.partType, part.ipn)
+                    PartSearchResult(part = part, sensors = sensors)
+                }
+            }
+        }
+    }
+
     suspend fun getAllPartsForType(partType: String): List<WcPart> = withContext(Dispatchers.IO) {
         mutex.withLock {
             requireCache()
@@ -367,114 +417,11 @@ class WcRepository @Inject constructor(
         }
     }
 
-    fun startBackgroundSync() {
-        if (syncJob?.isActive == true) return
-        _sessionExpired.value = false
-        consecutiveSyncFailures = 0
-        syncCycleCount = 0
-        syncJob = syncScope.launch {
-            Log.i(TAG, "Background sync started")
-            while (isActive) {
-                delay(SYNC_INTERVAL_MS)
-                try {
-                    if (cachePtr != 0L) {
-                        _isSyncing.value = true
-                        val synced = withContext(Dispatchers.IO) {
-                            mutex.withLock {
-                                if (cachePtr == 0L) return@withLock false
-                                val result = native.cacheSyncIncremental(cachePtr)
-                                if (result) {
-                                    native.cacheUpdateLocal(cachePtr)
-                                    native.cacheDumpToFile(cachePtr, cacheFilePath)
-                                }
-                                result
-                            }
-                        }
-                        _isSyncing.value = false
-                        if (synced) {
-                            consecutiveSyncFailures = 0
-                            _lastSyncEpoch.value = System.currentTimeMillis() / 1000
-                            Log.d(TAG, "Background sync completed")
-                        } else {
-                            consecutiveSyncFailures++
-                            if (consecutiveSyncFailures >= MAX_CONSECUTIVE_FAILURES) {
-                                Log.w(TAG, "$MAX_CONSECUTIVE_FAILURES consecutive sync failures — forcing session expiry")
-                                _sessionExpired.value = true
-                                stopBackgroundSync()
-                                return@launch
-                            } else {
-                                checkAndHandleAuthFailure()
-                            }
-                        }
-
-                        // Periodic healthcheck
-                        syncCycleCount++
-                        if (syncCycleCount % HEALTHCHECK_EVERY_N_CYCLES == 0) {
-                            runHealthcheck()
-                        }
-                    }
-                } catch (e: Exception) {
-                    _isSyncing.value = false
-                    Log.w(TAG, "Background sync failed: ${e.message}")
-                    consecutiveSyncFailures++
-                    if (consecutiveSyncFailures >= MAX_CONSECUTIVE_FAILURES) {
-                        Log.w(TAG, "$MAX_CONSECUTIVE_FAILURES consecutive sync failures — forcing session expiry")
-                        _sessionExpired.value = true
-                        stopBackgroundSync()
-                        return@launch
-                    } else {
-                        checkAndHandleAuthFailure()
-                    }
-                }
-            }
-        }
-    }
-
-    private suspend fun checkAndHandleAuthFailure() {
-        val expired = withContext(Dispatchers.IO) {
-            mutex.withLock {
-                if (cachePtr == 0L) return@withLock true
-                native.cacheIsTokenExpired(cachePtr)
-            }
-        }
-        if (expired) {
-            Log.w(TAG, "Token expired — triggering auto-logout")
-            stopBackgroundSync()
-            withContext(Dispatchers.IO) {
-                mutex.withLock {
-                    if (cachePtr != 0L) {
-                        native.cacheDumpToFile(cachePtr, cacheFilePath)
-                        native.freeCache(cachePtr)
-                        cachePtr = 0L
-                    }
-                }
-            }
-            _sessionExpired.value = true
-        }
-    }
-
-    private suspend fun runHealthcheck() {
-        val config = currentConfig ?: return
-        val reachable = withContext(Dispatchers.IO) {
-            native.apiCheckServer(config.https, config.baseUrl, config.port, config.version)
-        }
-        if (!reachable) {
-            Log.w(TAG, "Server unreachable during healthcheck")
-        }
-    }
-
-    fun stopBackgroundSync() {
-        syncJob?.cancel()
-        syncJob = null
-        Log.i(TAG, "Background sync stopped")
-    }
-
     fun clearSessionExpired() {
         _sessionExpired.value = false
     }
 
     suspend fun destroy() = withContext(Dispatchers.IO) {
-        stopBackgroundSync()
         mutex.withLock {
             if (cachePtr != 0L) {
                 native.cacheDumpToFile(cachePtr, cacheFilePath)
@@ -482,6 +429,23 @@ class WcRepository @Inject constructor(
                 cachePtr = 0L
             }
         }
+    }
+
+    /** Extract only the fields needed for browse/list cards — skips distributors and info
+     *  fields which can trigger native crashes on certain parts. */
+    private fun extractPartBasic(partPtr: Long): WcPart {
+        return WcPart(
+            ipn = native.partGetIpn(partPtr),
+            mpn = native.partGetMpn(partPtr),
+            manufacturer = native.partGetMfg(partPtr),
+            partType = native.partGetPtype(partPtr),
+            lifecycle = Lifecycle.fromCode(native.partGetStatus(partPtr)),
+            quantity = native.partGetQ(partPtr),
+            timeCreated = native.partGetTimeCreated(partPtr),
+            timeModified = native.partGetTimeModified(partPtr),
+            distributors = emptyList(),
+            infoFields = emptyMap()
+        )
     }
 
     private fun extractPart(partPtr: Long): WcPart {

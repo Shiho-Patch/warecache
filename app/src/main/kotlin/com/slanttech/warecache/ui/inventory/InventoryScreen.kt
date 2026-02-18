@@ -23,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -33,6 +32,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -96,74 +96,74 @@ fun InventoryScreen(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+    // Auto-sync when screen becomes visible (tab switch) — silent, no spinner
+    LaunchedEffect(Unit) {
+        viewModel.syncAndReload(showIndicator = false)
+    }
+
+    PullToRefreshBox(
+        isRefreshing = uiState.isRefreshing,
+        onRefresh = { viewModel.syncAndReload() },
+        modifier = modifier.fillMaxSize()
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item {
                 Text(
                     text = "Inventory",
-                    style = MaterialTheme.typography.headlineSmall
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.padding(vertical = 16.dp)
                 )
-                IconButton(onClick = viewModel::refresh) {
-                    Icon(
-                        imageVector = Icons.Filled.Refresh,
-                        contentDescription = "Refresh"
-                    )
-                }
             }
 
-            if (uiState.isLoading) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    CircularProgressIndicator()
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Loading inventory...")
+            if (uiState.isLoading && !uiState.isRefreshing) {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        CircularProgressIndicator()
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text("Loading inventory...")
+                    }
                 }
             } else if (uiState.containers.isEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "No containers found",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(
-                        items = uiState.containers,
-                        key = { it.container.ipn }
-                    ) { containerWithSensors ->
-                        ContainerCard(
-                            containerWithSensors = containerWithSensors,
-                            isExpanded = uiState.expandedContainerIpn == containerWithSensors.container.ipn,
-                            onToggle = { viewModel.toggleContainer(containerWithSensors.container.ipn) },
-                            onAssignPart = { sensor -> viewModel.openAssignDialog(sensor) },
-                            onResetSensor = { serial -> confirmResetSerial = serial },
-                            onNavigateToDetail = onNavigateToDetail
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "No containers found",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-
-                    item { Spacer(modifier = Modifier.height(8.dp)) }
                 }
+            } else {
+                items(
+                    items = uiState.containers,
+                    key = { it.container.ipn }
+                ) { containerWithSensors ->
+                    ContainerCard(
+                        containerWithSensors = containerWithSensors,
+                        isExpanded = uiState.expandedContainerIpn == containerWithSensors.container.ipn,
+                        onToggle = { viewModel.toggleContainer(containerWithSensors.container.ipn) },
+                        onAssignPart = { sensor -> viewModel.openAssignDialog(sensor) },
+                        onResetSensor = { serial -> confirmResetSerial = serial },
+                        onNavigateToDetail = onNavigateToDetail
+                    )
+                }
+
+                item { Spacer(modifier = Modifier.height(8.dp)) }
             }
         }
 
