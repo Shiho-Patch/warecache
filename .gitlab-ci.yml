@@ -93,7 +93,7 @@ include:
   - component: $CI_SERVER_FQDN/teams/engineering/cicd-components/fdroid/validate@~latest
     inputs:
       stage: validate
-      metadata_dir: app/fastlane/metadata/android
+      metadata_dir: fastlane/metadata/android
     rules:
       - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
@@ -285,6 +285,24 @@ publish:play:
     - export KEYSTORE_FILE="${CI_PROJECT_DIR}/.secure_files/warecache-release.jks"
     - export PLAY_SERVICE_ACCOUNT="${CI_PROJECT_DIR}/.secure_files/play-service-account.json"
     - ./gradlew publishGoogleReleaseBundle
+
+promote:play-beta:
+  extends: .get-secure-files
+  stage: deploy
+  image: gitlab.slant.tech:5050/docker-images/android-env/android-env:36
+  variables:
+    SECURE_FILES: "play-service-account.json"
+  tags:
+    - docker
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: manual
+      allow_failure: true
+  needs:
+    - job: publish:play
+  script:
+    - export PLAY_SERVICE_ACCOUNT="${CI_PROJECT_DIR}/.secure_files/play-service-account.json"
+    - ./gradlew promoteGoogleReleaseArtifact -Pplay.track=beta
 
 promote:play-production:
   extends: .get-secure-files
