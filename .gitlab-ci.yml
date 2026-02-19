@@ -93,7 +93,7 @@ include:
   - component: $CI_SERVER_FQDN/teams/engineering/cicd-components/fdroid/validate@~latest
     inputs:
       stage: validate
-      metadata_dir: fastlane/metadata/android
+      metadata_dir: app/fastlane/metadata/android
     rules:
       - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
