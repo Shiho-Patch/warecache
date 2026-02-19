@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Slant Tech
 #include <jni.h>
 #include <string.h>
 #include <stdlib.h>

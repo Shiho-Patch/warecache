@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Slant Tech
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -33,8 +35,8 @@ val buildRustLib by tasks.registering(Exec::class) {
         export RUSTFLAGS="--remap-path-prefix=${'$'}(pwd)=/build --remap-path-prefix=${'$'}{CARGO_HOME:-${'$'}HOME/.cargo}=/cargo --remap-path-prefix=${'$'}(rustc --print sysroot)=/rustc -C codegen-units=1"
 
         # aarch64
-        CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=${'$'}NDK/aarch64-linux-android34-clang \
-        CC_aarch64_linux_android=${'$'}NDK/aarch64-linux-android34-clang \
+        CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=${'$'}NDK/aarch64-linux-android31-clang \
+        CC_aarch64_linux_android=${'$'}NDK/aarch64-linux-android31-clang \
         AR_aarch64_linux_android=${'$'}NDK/llvm-ar \
         cargo build --release --target aarch64-linux-android
 
@@ -42,8 +44,8 @@ val buildRustLib by tasks.registering(Exec::class) {
         cp target/aarch64-linux-android/release/libwc_api.a ${'$'}JNILIBS/arm64-v8a/
 
         # x86_64
-        CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER=${'$'}NDK/x86_64-linux-android34-clang \
-        CC_x86_64_linux_android=${'$'}NDK/x86_64-linux-android34-clang \
+        CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER=${'$'}NDK/x86_64-linux-android31-clang \
+        CC_x86_64_linux_android=${'$'}NDK/x86_64-linux-android31-clang \
         AR_x86_64_linux_android=${'$'}NDK/llvm-ar \
         cargo build --release --target x86_64-linux-android
 

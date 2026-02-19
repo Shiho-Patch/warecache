@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Slant Tech
 package com.slanttech.warecache.scanner
 
 import android.util.Size
@@ -61,9 +63,9 @@ fun formatBarcodeForDisplay(raw: String): String {
     }
 
     // Fall back to cleaning control characters
-    return raw.replace('\u001d', ' ')
-        .replace('\u001e', ' ')
-        .replace('\u0004', ' ')
+    return raw.replace('', ' ')
+        .replace('', ' ')
+        .replace('', ' ')
         .trim()
 }
 

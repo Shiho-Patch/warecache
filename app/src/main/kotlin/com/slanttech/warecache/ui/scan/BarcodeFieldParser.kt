@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Slant Tech
 package com.slanttech.warecache.ui.scan
 
 import com.slanttech.warecache.data.model.BarcodeFields
@@ -22,9 +24,9 @@ import com.slanttech.warecache.data.model.BarcodeFields
  */
 object BarcodeFieldParser {
 
-    private const val GS = '\u001d'   // Group Separator
-    private const val RS = '\u001e'   // Record Separator
-    private const val EOT = '\u0004'  // End of Transmission
+    private const val GS = ''   // Group Separator
+    private const val RS = ''   // Record Separator
+    private const val EOT = ''  // End of Transmission
 
     /** Try to parse structured fields. Returns null if the data isn't structured. */
     fun parse(raw: String): BarcodeFields? {
