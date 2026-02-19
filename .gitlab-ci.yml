@@ -36,11 +36,11 @@ cache:
     - GLAB_VER=$(curl -fsSL "https://gitlab.com/api/v4/projects/34675721/releases/permalink/latest" | sed -n 's/.*"tag_name":"v\([^"]*\)".*/\1/p')
     - curl -fsSL -o /tmp/glab.deb "https://gitlab.com/gitlab-org/cli/-/releases/v${GLAB_VER}/downloads/glab_${GLAB_VER}_linux_amd64.deb" && dpkg -i /tmp/glab.deb
     - glab auth login --job-token $CI_JOB_TOKEN --hostname $CI_SERVER_FQDN --api-protocol $CI_SERVER_PROTOCOL
-    - mkdir -p ${CI_PROJECT_DIR}/.secure_files
+    - mkdir -p .secure_files
     - |
       for name in $SECURE_FILES; do
         glab securefile download --name "$name" \
-          --path "${CI_PROJECT_DIR}/.secure_files/$name" \
+          --path ".secure_files/$name" \
           -R $CI_PROJECT_PATH
       done
 
