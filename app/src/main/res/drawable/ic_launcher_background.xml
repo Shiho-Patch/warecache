@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<\!-- SPDX-License-Identifier: GPL-3.0-only -->
-<\!-- Copyright (C) 2026 Slant Tech -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Copyright (C) 2026 Slant Tech -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <solid android:color="#FF6600" />
 </shape>
