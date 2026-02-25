@@ -143,6 +143,8 @@ class WcNative @Inject constructor() {
 
     external fun freeSensor(sensorPtr: Long): Boolean
 
+    external fun freeSensorVec(basePtr: Long, len: Long): Boolean
+
     /* ── Containers ──────────────────────────────────────── */
 
     external fun cacheGetAllContainers(cachePtr: Long): LongArray
@@ -166,6 +168,8 @@ class WcNative @Inject constructor() {
 
     external fun freeContainer(containerPtr: Long): Boolean
 
+    external fun freeContainerVec(basePtr: Long, len: Long): Boolean
+
     /* ── Sensor operations ──────────────────────────────── */
 
     external fun cacheSensorRegisterPart(
@@ -183,4 +187,6 @@ class WcNative @Inject constructor() {
     external fun cacheGetAllSensors(cachePtr: Long): LongArray
 
     external fun cachePtypeGetAllParts(cachePtr: Long, partType: String): LongArray
+
+    external fun cacheGetPartAllSensorQuantity(cachePtr: Long, partType: String, ipn: Long): Long
 }

@@ -325,17 +325,22 @@ class WcRepository @Inject constructor(
 
             val sensorLocations = sensors.map { sensor ->
                 val matchingContainer = allContainers.find { container ->
-                    val containerSensorPtrs = native.cacheContainerGetAllSensors(
+                    val raw = native.cacheContainerGetAllSensors(
                         cachePtr,
                         container.ipn
                     )
-                    val hasMatch = containerSensorPtrs.any { sPtr ->
-                        val serial = native.sensorGetSerial(sPtr)
-                        val matches = serial == sensor.serial
-                        native.freeSensor(sPtr)
-                        matches
+                    if (raw.isEmpty()) {
+                        false
+                    } else {
+                        val basePtr = raw[0]
+                        val elementCount = raw.size - 1
+                        val hasMatch = (1..elementCount).any { i ->
+                            val serial = native.sensorGetSerial(raw[i])
+                            serial == sensor.serial
+                        }
+                        native.freeSensorVec(basePtr, elementCount.toLong())
+                        hasMatch
                     }
-                    hasMatch
                 }
                 SensorLocation(sensor = sensor, container = matchingContainer)
             }
@@ -380,9 +385,12 @@ class WcRepository @Inject constructor(
     suspend fun getAllSensors(): List<WcSensor> = withContext(Dispatchers.IO) {
         mutex.withLock {
             requireCache()
-            val sensorPtrs = native.cacheGetAllSensors(cachePtr)
-            val sensors = sensorPtrs.map { ptr -> extractSensor(ptr) }
-            sensorPtrs.forEach { ptr -> native.freeSensor(ptr) }
+            val raw = native.cacheGetAllSensors(cachePtr)
+            if (raw.isEmpty()) return@withContext emptyList()
+            val basePtr = raw[0]
+            val elementCount = raw.size - 1
+            val sensors = (1..elementCount).map { i -> extractSensor(raw[i]) }
+            native.freeSensorVec(basePtr, elementCount.toLong())
             sensors
         }
     }
@@ -392,9 +400,16 @@ class WcRepository @Inject constructor(
             requireCache()
             val containers = loadAllContainers()
             containers.map { container ->
-                val sensorPtrs = native.cacheContainerGetAllSensors(cachePtr, container.ipn)
-                val sensors = sensorPtrs.map { ptr -> extractSensor(ptr) }
-                sensorPtrs.forEach { ptr -> native.freeSensor(ptr) }
+                val raw = native.cacheContainerGetAllSensors(cachePtr, container.ipn)
+                val sensors = if (raw.isEmpty()) {
+                    emptyList()
+                } else {
+                    val basePtr = raw[0]
+                    val elementCount = raw.size - 1
+                    val result = (1..elementCount).map { i -> extractSensor(raw[i]) }
+                    native.freeSensorVec(basePtr, elementCount.toLong())
+                    result
+                }
                 ContainerWithSensors(container = container, sensors = sensors)
             }
         }
@@ -447,13 +462,15 @@ class WcRepository @Inject constructor(
     /** Extract only the fields needed for browse/list cards — skips distributors and info
      *  fields which can trigger native crashes on certain parts. */
     private fun extractPartBasic(partPtr: Long): WcPart {
+        val ipn = native.partGetIpn(partPtr)
+        val ptype = native.partGetPtype(partPtr)
         return WcPart(
-            ipn = native.partGetIpn(partPtr),
+            ipn = ipn,
             mpn = native.partGetMpn(partPtr),
             manufacturer = native.partGetMfg(partPtr),
-            partType = native.partGetPtype(partPtr),
+            partType = ptype,
             lifecycle = Lifecycle.fromCode(native.partGetStatus(partPtr)),
-            quantity = native.partGetQ(partPtr),
+            quantity = native.cacheGetPartAllSensorQuantity(cachePtr, ptype, ipn),
             timeCreated = native.partGetTimeCreated(partPtr),
             timeModified = native.partGetTimeModified(partPtr),
             distributors = emptyList(),
@@ -467,7 +484,7 @@ class WcRepository @Inject constructor(
         val mfg = native.partGetMfg(partPtr)
         val ptype = native.partGetPtype(partPtr)
         val status = native.partGetStatus(partPtr)
-        val quantity = native.partGetQ(partPtr)
+        val quantity = native.cacheGetPartAllSensorQuantity(cachePtr, ptype, ipn)
         val timeCreated = native.partGetTimeCreated(partPtr)
         val timeModified = native.partGetTimeModified(partPtr)
 
@@ -544,9 +561,12 @@ class WcRepository @Inject constructor(
     }
 
     private fun loadAllContainers(): List<WcContainer> {
-        val containerPtrs = native.cacheGetAllContainers(cachePtr)
-        val containers = containerPtrs.map { ptr -> extractContainer(ptr) }
-        containerPtrs.forEach { ptr -> native.freeContainer(ptr) }
+        val raw = native.cacheGetAllContainers(cachePtr)
+        if (raw.isEmpty()) return emptyList()
+        val basePtr = raw[0]
+        val elementCount = raw.size - 1
+        val containers = (1..elementCount).map { i -> extractContainer(raw[i]) }
+        native.freeContainerVec(basePtr, elementCount.toLong())
         return containers
     }
 

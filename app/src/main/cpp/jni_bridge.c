@@ -644,6 +644,14 @@ Java_com_slanttech_warecache_data_WcNative_freeSensor(
     return (jboolean)free_sensor(sensor);
 }
 
+JNIEXPORT jboolean JNICALL
+Java_com_slanttech_warecache_data_WcNative_freeSensorVec(
+    JNIEnv *env, jobject thiz, jlong basePtr, jlong len
+) {
+    Sensor **sensors = (Sensor **)(intptr_t)basePtr;
+    return (jboolean)free_sensor_vec(sensors, (uintptr_t)len);
+}
+
 /* ── Containers ──────────────────────────────────────────── */
 
 JNIEXPORT jlongArray JNICALL
@@ -652,9 +660,10 @@ Java_com_slanttech_warecache_data_WcNative_cacheGetAllContainers(
 ) {
     DataCache **cache = (DataCache **)(intptr_t)cachePtr;
 
-    /* NOTE: cache_get_all_containers uses vec_to_dptr (single-boxed Container*).
-       Downstream getters expect Container** (double-boxed). This needs a wc-api fix
-       to use vec_to_tptr instead. */
+    /* cache_get_all_containers uses vec_to_dptr: returns Container** where each
+       containers[i] is Container* (individually boxed). Getters expect Container**,
+       so we pass containers+i. Layout: [basePtr, &[0], &[1], ...]. Caller must
+       use freeContainerVec(basePtr, count) to free. */
     Container **containers = NULL;
     uintptr_t len = cache_get_all_containers(cache, &containers);
 
@@ -662,14 +671,13 @@ Java_com_slanttech_warecache_data_WcNative_cacheGetAllContainers(
         return (*env)->NewLongArray(env, 0);
     }
 
-    jlongArray result = (*env)->NewLongArray(env, (jsize)len);
+    jlongArray result = (*env)->NewLongArray(env, (jsize)(len + 1));
     jlong *buf = (*env)->GetLongArrayElements(env, result, NULL);
+    buf[0] = (jlong)(intptr_t)containers;
     for (uintptr_t i = 0; i < len; i++) {
-        buf[i] = (jlong)(intptr_t)containers[i];
+        buf[i + 1] = (jlong)(intptr_t)(containers + i);
     }
     (*env)->ReleaseLongArrayElements(env, result, buf, 0);
-
-    free(containers);
 
     return result;
 }
@@ -736,9 +744,10 @@ Java_com_slanttech_warecache_data_WcNative_cacheContainerGetAllSensors(
 ) {
     DataCache **cache = (DataCache **)(intptr_t)cachePtr;
 
-    /* NOTE: cache_container_get_all_sensors uses vec_to_dptr (single-boxed Sensor*).
-       Downstream getters expect Sensor** (double-boxed). This needs a wc-api fix
-       to use vec_to_tptr instead. */
+    /* cache_container_get_all_sensors uses vec_to_dptr: returns Sensor** where
+       each sensors[i] is Sensor* (individually boxed). Getters expect Sensor**,
+       so we pass sensors+i. Layout: [basePtr, &[0], &[1], ...]. Caller must
+       use freeSensorVec(basePtr, count) to free. */
     Sensor **sensors = NULL;
     uintptr_t len = cache_container_get_all_sensors(cache, (uint64_t)containerIpn, &sensors);
 
@@ -746,14 +755,13 @@ Java_com_slanttech_warecache_data_WcNative_cacheContainerGetAllSensors(
         return (*env)->NewLongArray(env, 0);
     }
 
-    jlongArray result = (*env)->NewLongArray(env, (jsize)len);
+    jlongArray result = (*env)->NewLongArray(env, (jsize)(len + 1));
     jlong *buf = (*env)->GetLongArrayElements(env, result, NULL);
+    buf[0] = (jlong)(intptr_t)sensors;
     for (uintptr_t i = 0; i < len; i++) {
-        buf[i] = (jlong)(intptr_t)sensors[i];
+        buf[i + 1] = (jlong)(intptr_t)(sensors + i);
     }
     (*env)->ReleaseLongArrayElements(env, result, buf, 0);
-
-    free(sensors);
 
     return result;
 }
@@ -764,6 +772,14 @@ Java_com_slanttech_warecache_data_WcNative_freeContainer(
 ) {
     Container **container = (Container **)(intptr_t)containerPtr;
     return (jboolean)free_container(container);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_slanttech_warecache_data_WcNative_freeContainerVec(
+    JNIEnv *env, jobject thiz, jlong basePtr, jlong len
+) {
+    Container **containers = (Container **)(intptr_t)basePtr;
+    return (jboolean)free_container_vec(containers, (uintptr_t)len);
 }
 
 /* ── Sensor operations ───────────────────────────────────── */
@@ -822,6 +838,10 @@ Java_com_slanttech_warecache_data_WcNative_cacheGetAllSensors(
 ) {
     DataCache **cache = (DataCache **)(intptr_t)cachePtr;
 
+    /* cache_get_all_sensors uses vec_to_dptr: returns Sensor** where each
+       sensors[i] is Sensor* (individually boxed). Getters expect Sensor**,
+       so we pass sensors+i. Layout: [basePtr, &[0], &[1], ...]. Caller must
+       use freeSensorVec(basePtr, count) to free. */
     Sensor **sensors = NULL;
     uintptr_t len = cache_get_all_sensors(cache, &sensors);
 
@@ -829,15 +849,13 @@ Java_com_slanttech_warecache_data_WcNative_cacheGetAllSensors(
         return (*env)->NewLongArray(env, 0);
     }
 
-    jlongArray result = (*env)->NewLongArray(env, (jsize)len);
+    jlongArray result = (*env)->NewLongArray(env, (jsize)(len + 1));
     jlong *buf = (*env)->GetLongArrayElements(env, result, NULL);
+    buf[0] = (jlong)(intptr_t)sensors;
     for (uintptr_t i = 0; i < len; i++) {
-        buf[i] = (jlong)(intptr_t)sensors[i];
+        buf[i + 1] = (jlong)(intptr_t)(sensors + i);
     }
     (*env)->ReleaseLongArrayElements(env, result, buf, 0);
-
-    /* Free outer array only; individual Sensor** freed via freeSensor() */
-    free(sensors);
 
     return result;
 }
@@ -870,4 +888,18 @@ Java_com_slanttech_warecache_data_WcNative_cachePtypeGetAllParts(
     free(parts);
 
     return result;
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_slanttech_warecache_data_WcNative_cacheGetPartAllSensorQuantity(
+    JNIEnv *env, jobject thiz, jlong cachePtr, jstring partType, jlong ipn
+) {
+    DataCache **cache = (DataCache **)(intptr_t)cachePtr;
+    const char *pt = jstring_to_cstr(env, partType);
+
+    uint64_t quantity = 0;
+    cache_get_part_all_sensor_quantity(cache, pt, (uint64_t)ipn, &quantity);
+
+    release_cstr(env, partType, pt);
+    return (jlong)quantity;
 }
