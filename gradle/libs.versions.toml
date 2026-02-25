@@ -17,6 +17,8 @@ securityCrypto = "1.1.0-alpha06"
 junit = "4.13.2"
 mockk = "1.13.13"
 turbine = "1.2.0"
+androidxTestRunner = "1.6.2"
+androidxTestCore = "1.6.1"
 playPublisher = "3.13.0"
 
 [libraries]
@@ -48,6 +50,8 @@ junit = { group = "junit", name = "junit", version.ref = "junit" }
 mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine" }
+androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTestRunner" }
+androidx-test-core-ktx = { group = "androidx.test", name = "core-ktx", version.ref = "androidxTestCore" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

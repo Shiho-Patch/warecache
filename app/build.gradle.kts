@@ -156,6 +156,18 @@ android {
         }
     }
 
+    testOptions {
+        managedDevices {
+            localDevices {
+                create("api31") {
+                    device = "Pixel 2"
+                    apiLevel = 31
+                    systemImageSource = "aosp-atd"
+                }
+            }
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -187,6 +199,25 @@ android {
                 .outputFileName = "warecache-${flavorName}${suffix}.apk"
         }
     }
+}
+
+/* ── Copy fastlane changelog → GPP release-notes ─────────── */
+
+val copyChangelogForPlay by tasks.registering(Copy::class) {
+    description = "Copy fastlane changelog to GPP release-notes directory"
+    group = "publishing"
+
+    val changelogFile = rootProject.file(
+        "fastlane/metadata/android/en-US/changelogs/$computedVersionCode.txt"
+    )
+    from(changelogFile)
+    into(layout.projectDirectory.dir("src/main/play/release-notes/en-US"))
+    rename { "default.txt" }
+    enabled = changelogFile.exists()
+}
+
+tasks.matching { it.name.startsWith("publish") }.configureEach {
+    dependsOn(copyChangelogForPlay)
 }
 
 play {
@@ -234,4 +265,8 @@ dependencies {
     testImplementation(libs.mockk)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
+
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.core.ktx)
+    androidTestImplementation(libs.junit)
 }
