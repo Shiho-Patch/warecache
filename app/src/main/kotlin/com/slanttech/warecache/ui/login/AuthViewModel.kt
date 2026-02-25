@@ -231,18 +231,16 @@ class AuthViewModel @Inject constructor(
             try {
                 val config = buildConfig()
 
-                // Step 1: create cache structure (no network)
-                if (!repository.isInitialized) {
-                    val created = repository.createCache(config)
-                    if (!created) {
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                errorMessage = "Failed to create cache"
-                            )
-                        }
-                        return@launch
+                // Step 1: (re)create cache with current server config
+                val created = repository.createCache(config)
+                if (!created) {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = "Failed to create cache"
+                        )
                     }
+                    return@launch
                 }
 
                 // Step 2: authenticate (server controls JWT expiry)

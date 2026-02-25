@@ -64,12 +64,17 @@ tasks.matching {
 
 /* ── Version from git tag (e.g. "0.1.0" → versionCode 100) ── */
 
-val gitTagResult = providers.exec {
-    commandLine("git", "describe", "--tags", "--abbrev=0")
-    isIgnoreExitValue = true
-}.standardOutput.asText.get().trim()
+val ciTag = providers.environmentVariable("CI_COMMIT_TAG").orNull
 
-val gitTag = gitTagResult.ifEmpty { "0.0.1" }
+val gitTag = if (!ciTag.isNullOrEmpty()) {
+    ciTag
+} else {
+    val result = providers.exec {
+        commandLine("git", "describe", "--tags", "--abbrev=0")
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim()
+    result.ifEmpty { "0.0.1" }
+}
 val versionParts = gitTag.split(".")
 val computedVersionCode = versionParts[0].toInt() * 10000 +
         versionParts[1].toInt() * 100 +

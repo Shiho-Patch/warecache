@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Slant Tech
 package com.slanttech.warecache.jni
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.runner.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.slanttech.warecache.data.WcNative
 import org.junit.After

@@ -48,7 +48,7 @@ test:instrumented:
   stage: test
   image: gitlab.slant.tech:5050/docker-images/android-env/android-env:36
   tags:
-    - docker
+    - docker-priv
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

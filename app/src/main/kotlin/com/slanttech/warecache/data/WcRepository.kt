@@ -204,6 +204,17 @@ class WcRepository @Inject constructor(
      *  Returns true if new data was pulled, false if already up-to-date. */
     suspend fun syncIfNeeded(): Boolean = withContext(Dispatchers.IO) {
         if (cachePtr == 0L) return@withContext false
+
+        // Check token expiry before attempting any sync
+        val expired = mutex.withLock {
+            if (cachePtr == 0L) return@withLock true
+            native.cacheIsTokenExpired(cachePtr)
+        }
+        if (expired) {
+            _sessionExpired.value = true
+            return@withContext false
+        }
+
         val needed = mutex.withLock {
             if (cachePtr == 0L) return@withLock false
             native.cacheCheckSyncNeeded(cachePtr)
