@@ -59,9 +59,7 @@ test:instrumented:
     - egrep -c '(vmx|svm)' /proc/cpuinfo || echo "WARNING: no CPU virtualization"
     - cat /proc/cpuinfo | head -20
     - emulator -accel-check 2>&1 || true
-    - ./gradlew api31FdroidDebugAndroidTest
-        -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
-        --info
+    - ./gradlew api31FdroidDebugAndroidTest -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect --info
   artifacts:
     when: always
     reports:
