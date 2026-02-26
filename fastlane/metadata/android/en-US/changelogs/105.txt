@@ -1,1 +1,2 @@
-Bug fix for login not working with different remotes, and fixing release note output
+Bug fix for login not working with different remotes, and fixing release note output.
+Bug fix for issues with inventory screen, display of part quantities

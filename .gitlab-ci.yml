@@ -49,12 +49,19 @@ test:instrumented:
   image: gitlab.slant.tech:5050/docker-images/android-env/android-env:36
   tags:
     - docker-priv
+  allow_failure: true
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   script:
+    # Diagnostics — remove once emulator is confirmed working
+    - ls -la /dev/kvm || echo "WARNING: /dev/kvm not available"
+    - egrep -c '(vmx|svm)' /proc/cpuinfo || echo "WARNING: no CPU virtualization"
+    - cat /proc/cpuinfo | head -20
+    - emulator -accel-check 2>&1 || true
     - ./gradlew api31FdroidDebugAndroidTest
         -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+        --info
   artifacts:
     when: always
     reports:
