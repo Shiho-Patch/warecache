@@ -208,20 +208,26 @@ android {
 
 /* ── Copy fastlane changelog → GPP release-notes ─────────── */
 
-val copyChangelogForPlay by tasks.registering(Copy::class) {
-    description = "Copy fastlane changelog to GPP release-notes directory"
+val copyChangelogForPlay by tasks.registering {
+    description = "Copy fastlane changelog to GPP release-notes for all tracks"
     group = "publishing"
 
     val changelogFile = rootProject.file(
         "fastlane/metadata/android/en-US/changelogs/$computedVersionCode.txt"
     )
-    from(changelogFile)
-    into(layout.projectDirectory.dir("src/main/play/release-notes/en-US"))
-    rename { "default.txt" }
-    enabled = changelogFile.exists()
+    val outDir = layout.projectDirectory.dir("src/main/play/release-notes/en-US")
+
+    doLast {
+        if (!changelogFile.exists()) return@doLast
+        val dest = outDir.asFile
+        dest.mkdirs()
+        listOf("default", "internal", "beta", "production").forEach { track ->
+            changelogFile.copyTo(dest.resolve("$track.txt"), overwrite = true)
+        }
+    }
 }
 
-tasks.matching { it.name.startsWith("publish") }.configureEach {
+tasks.matching { it.name.startsWith("publish") || it.name.startsWith("promote") }.configureEach {
     dependsOn(copyChangelogForPlay)
 }
 
