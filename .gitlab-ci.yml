@@ -54,11 +54,9 @@ test:instrumented:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   script:
-    # Diagnostics — remove once emulator is confirmed working
-    - ls -la /dev/kvm || echo "WARNING: /dev/kvm not available"
-    - egrep -c '(vmx|svm)' /proc/cpuinfo || echo "WARNING: no CPU virtualization"
-    - cat /proc/cpuinfo | head -20
-    - emulator -accel-check 2>&1 || true
+    - ls -la /dev/kvm || true
+    - grep -cE vmx /proc/cpuinfo || true
+    - emulator -accel-check || true
     - ./gradlew api31FdroidDebugAndroidTest -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect --info
   artifacts:
     when: always
