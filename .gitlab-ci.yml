@@ -44,27 +44,25 @@ cache:
 
 # ── Instrumented tests (emulator) ────────────────────────────
 
-test:instrumented:
-  stage: test
-  image: gitlab.slant.tech:5050/docker-images/android-env/android-env:36
-  tags:
-    - docker-priv
-  allow_failure: true
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-  script:
-    - ls -la /dev/kvm || true
-    - grep -cE vmx /proc/cpuinfo || true
-    - emulator -accel-check || true
-    - ./gradlew api31FdroidDebugAndroidTest -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect --info
-  artifacts:
-    when: always
-    reports:
-      junit: app/build/outputs/androidTest-results/managedDevice/*/TEST-*.xml
-    paths:
-      - app/build/reports/androidTests/managedDevice/
-    expire_in: 1 week
+# Disabled — requires a shell runner with KVM; Docker containers lack IPv6 loopback
+# and other system-level requirements the Android emulator needs.
+#test:instrumented:
+#  stage: test
+#  image: gitlab.slant.tech:5050/docker-images/android-env/android-env:36
+#  tags:
+#    - docker-priv
+#  rules:
+#    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+#    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+#  script:
+#    - ./gradlew api31FdroidDebugAndroidTest -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+#  artifacts:
+#    when: always
+#    reports:
+#      junit: app/build/outputs/androidTest-results/managedDevice/*/TEST-*.xml
+#    paths:
+#      - app/build/reports/androidTests/managedDevice/
+#    expire_in: 1 week
 
 # ── JNI symbol verification ─────────────────────────────────
 

@@ -91,11 +91,6 @@ class JniBridgeTest {
     }
 
     @Test
-    fun loginWithTtlReturnsFalseWithoutServer() {
-        assertFalse(native.cacheLoginWithTtl(cachePtr, "user", "pass", 3600))
-    }
-
-    @Test
     fun tokenIsExpiredWithoutLogin() {
         assertTrue(native.cacheIsTokenExpired(cachePtr))
     }

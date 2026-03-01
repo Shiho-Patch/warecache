@@ -95,22 +95,6 @@ Java_com_slanttech_warecache_data_WcNative_cacheLogin(
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_slanttech_warecache_data_WcNative_cacheLoginWithTtl(
-    JNIEnv *env, jobject thiz, jlong cachePtr,
-    jstring user, jstring pass, jlong ttlSeconds
-) {
-    DataCache **cache = (DataCache **)(intptr_t)cachePtr;
-    const char *u = jstring_to_cstr(env, user);
-    const char *p = jstring_to_cstr(env, pass);
-
-    jboolean result = (jboolean)cache_login_with_ttl(cache, u, p, (int64_t)ttlSeconds);
-
-    release_cstr(env, user, u);
-    release_cstr(env, pass, p);
-    return result;
-}
-
-JNIEXPORT jboolean JNICALL
 Java_com_slanttech_warecache_data_WcNative_cacheIsTokenExpired(
     JNIEnv *env, jobject thiz, jlong cachePtr
 ) {
@@ -224,12 +208,11 @@ Java_com_slanttech_warecache_data_WcNative_cacheSearchPtypePartMpn(
     const char *pt = jstring_to_cstr(env, ptype);
     const char *q = jstring_to_cstr(env, query);
 
-    /* cache_search_ptype_part_mpn uses vec_to_dptr (single-boxed Part*).
-       Downstream getters expect Part** (double-boxed).  We store &parts[i]
-       so that each jlong holds a Part** pointing into the outer array.
-       The outer array must NOT be freed here — it stays alive until each
-       element is freed individually via freePart(). */
-    Part **parts = NULL;
+    /* cache_search_ptype_part_mpn returns tptr (Part***): an array of
+       individually allocated Part**. Each parts[i] is a valid Part** for
+       getters. Layout: [basePtr, parts[0], parts[1], ...]. Caller must
+       use freePartVec(basePtr, count) to free. */
+    Part ***parts = NULL;
     uintptr_t len = cache_search_ptype_part_mpn(cache, pt, q, &parts);
 
     release_cstr(env, ptype, pt);
@@ -239,10 +222,11 @@ Java_com_slanttech_warecache_data_WcNative_cacheSearchPtypePartMpn(
         return (*env)->NewLongArray(env, 0);
     }
 
-    jlongArray result = (*env)->NewLongArray(env, (jsize)len);
+    jlongArray result = (*env)->NewLongArray(env, (jsize)(len + 1));
     jlong *buf = (*env)->GetLongArrayElements(env, result, NULL);
+    buf[0] = (jlong)(intptr_t)parts;
     for (uintptr_t i = 0; i < len; i++) {
-        buf[i] = (jlong)(intptr_t)&parts[i];
+        buf[i + 1] = (jlong)(intptr_t)parts[i];
     }
     (*env)->ReleaseLongArrayElements(env, result, buf, 0);
 
@@ -256,8 +240,9 @@ Java_com_slanttech_warecache_data_WcNative_cacheSearchAllPartMpn(
     DataCache **cache = (DataCache **)(intptr_t)cachePtr;
     const char *q = jstring_to_cstr(env, query);
 
-    /* cache_search_all_part_mpn uses vec_to_tptr (double-boxed Part**),
-       so downstream Part getters work correctly. */
+    /* cache_search_all_part_mpn returns tptr (Part***): an array of
+       individually allocated Part**. Layout: [basePtr, parts[0], parts[1], ...].
+       Caller must use freePartVec(basePtr, count) to free. */
     Part ***parts = NULL;
     uintptr_t len = cache_search_all_part_mpn(cache, q, &parts);
 
@@ -267,15 +252,13 @@ Java_com_slanttech_warecache_data_WcNative_cacheSearchAllPartMpn(
         return (*env)->NewLongArray(env, 0);
     }
 
-    jlongArray result = (*env)->NewLongArray(env, (jsize)len);
+    jlongArray result = (*env)->NewLongArray(env, (jsize)(len + 1));
     jlong *buf = (*env)->GetLongArrayElements(env, result, NULL);
+    buf[0] = (jlong)(intptr_t)parts;
     for (uintptr_t i = 0; i < len; i++) {
-        buf[i] = (jlong)(intptr_t)parts[i];
+        buf[i + 1] = (jlong)(intptr_t)parts[i];
     }
     (*env)->ReleaseLongArrayElements(env, result, buf, 0);
-
-    /* Free the outer array only; individual Part** freed via freePart() */
-    free(parts);
 
     return result;
 }
@@ -552,6 +535,14 @@ Java_com_slanttech_warecache_data_WcNative_freePart(
     return (jboolean)free_part(part);
 }
 
+JNIEXPORT jboolean JNICALL
+Java_com_slanttech_warecache_data_WcNative_freePartVec(
+    JNIEnv *env, jobject thiz, jlong basePtr, jlong len
+) {
+    Part ***parts = (Part ***)(intptr_t)basePtr;
+    return (jboolean)free_part_vec(parts, (uintptr_t)len);
+}
+
 /* ── Sensors ─────────────────────────────────────────────── */
 
 JNIEXPORT jlongArray JNICALL
@@ -572,15 +563,15 @@ Java_com_slanttech_warecache_data_WcNative_cachePartGetAllSensor(
         return (*env)->NewLongArray(env, 0);
     }
 
-    jlongArray result = (*env)->NewLongArray(env, (jsize)len);
+    /* tptr (Sensor***): each sensors[i] is Sensor**. Layout: [basePtr, sensors[0], ...].
+       Caller must use freeSensorVec(basePtr, count) to free. */
+    jlongArray result = (*env)->NewLongArray(env, (jsize)(len + 1));
     jlong *buf = (*env)->GetLongArrayElements(env, result, NULL);
+    buf[0] = (jlong)(intptr_t)sensors;
     for (uintptr_t i = 0; i < len; i++) {
-        buf[i] = (jlong)(intptr_t)sensors[i];
+        buf[i + 1] = (jlong)(intptr_t)sensors[i];
     }
     (*env)->ReleaseLongArrayElements(env, result, buf, 0);
-
-    /* Free outer array only; individual Sensor** freed via freeSensor() */
-    free(sensors);
 
     return result;
 }
@@ -648,7 +639,7 @@ JNIEXPORT jboolean JNICALL
 Java_com_slanttech_warecache_data_WcNative_freeSensorVec(
     JNIEnv *env, jobject thiz, jlong basePtr, jlong len
 ) {
-    Sensor **sensors = (Sensor **)(intptr_t)basePtr;
+    Sensor ***sensors = (Sensor ***)(intptr_t)basePtr;
     return (jboolean)free_sensor_vec(sensors, (uintptr_t)len);
 }
 
@@ -660,11 +651,10 @@ Java_com_slanttech_warecache_data_WcNative_cacheGetAllContainers(
 ) {
     DataCache **cache = (DataCache **)(intptr_t)cachePtr;
 
-    /* cache_get_all_containers uses vec_to_dptr: returns Container** where each
-       containers[i] is Container* (individually boxed). Getters expect Container**,
-       so we pass containers+i. Layout: [basePtr, &[0], &[1], ...]. Caller must
-       use freeContainerVec(basePtr, count) to free. */
-    Container **containers = NULL;
+    /* tptr (Container***): each containers[i] is Container**. Layout:
+       [basePtr, containers[0], containers[1], ...]. Caller must use
+       freeContainerVec(basePtr, count) to free. */
+    Container ***containers = NULL;
     uintptr_t len = cache_get_all_containers(cache, &containers);
 
     if (containers == NULL || len == 0) {
@@ -675,7 +665,7 @@ Java_com_slanttech_warecache_data_WcNative_cacheGetAllContainers(
     jlong *buf = (*env)->GetLongArrayElements(env, result, NULL);
     buf[0] = (jlong)(intptr_t)containers;
     for (uintptr_t i = 0; i < len; i++) {
-        buf[i + 1] = (jlong)(intptr_t)(containers + i);
+        buf[i + 1] = (jlong)(intptr_t)containers[i];
     }
     (*env)->ReleaseLongArrayElements(env, result, buf, 0);
 
@@ -744,11 +734,10 @@ Java_com_slanttech_warecache_data_WcNative_cacheContainerGetAllSensors(
 ) {
     DataCache **cache = (DataCache **)(intptr_t)cachePtr;
 
-    /* cache_container_get_all_sensors uses vec_to_dptr: returns Sensor** where
-       each sensors[i] is Sensor* (individually boxed). Getters expect Sensor**,
-       so we pass sensors+i. Layout: [basePtr, &[0], &[1], ...]. Caller must
-       use freeSensorVec(basePtr, count) to free. */
-    Sensor **sensors = NULL;
+    /* tptr (Sensor***): each sensors[i] is Sensor**. Layout:
+       [basePtr, sensors[0], sensors[1], ...]. Caller must use
+       freeSensorVec(basePtr, count) to free. */
+    Sensor ***sensors = NULL;
     uintptr_t len = cache_container_get_all_sensors(cache, (uint64_t)containerIpn, &sensors);
 
     if (sensors == NULL || len == 0) {
@@ -759,7 +748,7 @@ Java_com_slanttech_warecache_data_WcNative_cacheContainerGetAllSensors(
     jlong *buf = (*env)->GetLongArrayElements(env, result, NULL);
     buf[0] = (jlong)(intptr_t)sensors;
     for (uintptr_t i = 0; i < len; i++) {
-        buf[i + 1] = (jlong)(intptr_t)(sensors + i);
+        buf[i + 1] = (jlong)(intptr_t)sensors[i];
     }
     (*env)->ReleaseLongArrayElements(env, result, buf, 0);
 
@@ -778,7 +767,7 @@ JNIEXPORT jboolean JNICALL
 Java_com_slanttech_warecache_data_WcNative_freeContainerVec(
     JNIEnv *env, jobject thiz, jlong basePtr, jlong len
 ) {
-    Container **containers = (Container **)(intptr_t)basePtr;
+    Container ***containers = (Container ***)(intptr_t)basePtr;
     return (jboolean)free_container_vec(containers, (uintptr_t)len);
 }
 
@@ -838,11 +827,10 @@ Java_com_slanttech_warecache_data_WcNative_cacheGetAllSensors(
 ) {
     DataCache **cache = (DataCache **)(intptr_t)cachePtr;
 
-    /* cache_get_all_sensors uses vec_to_dptr: returns Sensor** where each
-       sensors[i] is Sensor* (individually boxed). Getters expect Sensor**,
-       so we pass sensors+i. Layout: [basePtr, &[0], &[1], ...]. Caller must
-       use freeSensorVec(basePtr, count) to free. */
-    Sensor **sensors = NULL;
+    /* tptr (Sensor***): each sensors[i] is Sensor**. Layout:
+       [basePtr, sensors[0], sensors[1], ...]. Caller must use
+       freeSensorVec(basePtr, count) to free. */
+    Sensor ***sensors = NULL;
     uintptr_t len = cache_get_all_sensors(cache, &sensors);
 
     if (sensors == NULL || len == 0) {
@@ -853,7 +841,7 @@ Java_com_slanttech_warecache_data_WcNative_cacheGetAllSensors(
     jlong *buf = (*env)->GetLongArrayElements(env, result, NULL);
     buf[0] = (jlong)(intptr_t)sensors;
     for (uintptr_t i = 0; i < len; i++) {
-        buf[i + 1] = (jlong)(intptr_t)(sensors + i);
+        buf[i + 1] = (jlong)(intptr_t)sensors[i];
     }
     (*env)->ReleaseLongArrayElements(env, result, buf, 0);
 
@@ -877,15 +865,15 @@ Java_com_slanttech_warecache_data_WcNative_cachePtypeGetAllParts(
         return (*env)->NewLongArray(env, 0);
     }
 
-    jlongArray result = (*env)->NewLongArray(env, (jsize)len);
+    /* tptr (Part***): each parts[i] is Part**. Layout: [basePtr, parts[0], ...].
+       Caller must use freePartVec(basePtr, count) to free. */
+    jlongArray result = (*env)->NewLongArray(env, (jsize)(len + 1));
     jlong *buf = (*env)->GetLongArrayElements(env, result, NULL);
+    buf[0] = (jlong)(intptr_t)parts;
     for (uintptr_t i = 0; i < len; i++) {
-        buf[i] = (jlong)(intptr_t)parts[i];
+        buf[i + 1] = (jlong)(intptr_t)parts[i];
     }
     (*env)->ReleaseLongArrayElements(env, result, buf, 0);
-
-    /* Free outer array only; individual Part*** freed via freePart() */
-    free(parts);
 
     return result;
 }

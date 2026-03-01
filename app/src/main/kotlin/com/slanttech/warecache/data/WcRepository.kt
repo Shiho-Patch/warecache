@@ -112,17 +112,6 @@ class WcRepository @Inject constructor(
         }
     }
 
-    suspend fun loginWithTtl(
-        username: String,
-        password: String,
-        ttlSeconds: Long
-    ): Boolean = withContext(Dispatchers.IO) {
-        mutex.withLock {
-            requireCache()
-            native.cacheLoginWithTtl(cachePtr, username, password, ttlSeconds)
-        }
-    }
-
     suspend fun isTokenExpired(): Boolean = withContext(Dispatchers.IO) {
         mutex.withLock {
             requireCache()
@@ -266,12 +255,12 @@ class WcRepository @Inject constructor(
     ): List<WcPart> = withContext(Dispatchers.IO) {
         mutex.withLock {
             requireCache()
-            val partPtrs = native.cachePtypeGetAllParts(cachePtr, partType)
-            val parts = partPtrs.map { ptr ->
-                val part = extractPart(ptr)
-                native.freePart(ptr)
-                part
-            }
+            val raw = native.cachePtypeGetAllParts(cachePtr, partType)
+            if (raw.isEmpty()) return@withContext emptyList()
+            val basePtr = raw[0]
+            val elementCount = raw.size - 1
+            val parts = (1..elementCount).map { i -> extractPart(raw[i]) }
+            native.freePartVec(basePtr, elementCount.toLong())
             if (query.isBlank()) parts
             else parts.filter { it.mpn.contains(query, ignoreCase = true) }
         }
@@ -280,9 +269,12 @@ class WcRepository @Inject constructor(
     suspend fun searchAllPartsByMpn(query: String): List<WcPart> = withContext(Dispatchers.IO) {
         mutex.withLock {
             requireCache()
-            val partPtrs = native.cacheSearchAllPartMpn(cachePtr, query)
-            val parts = partPtrs.map { ptr -> extractPart(ptr) }
-            partPtrs.forEach { ptr -> native.freePart(ptr) }
+            val raw = native.cacheSearchAllPartMpn(cachePtr, query)
+            if (raw.isEmpty()) return@withContext emptyList()
+            val basePtr = raw[0]
+            val elementCount = raw.size - 1
+            val parts = (1..elementCount).map { i -> extractPart(raw[i]) }
+            native.freePartVec(basePtr, elementCount.toLong())
             parts
         }
     }
@@ -293,17 +285,20 @@ class WcRepository @Inject constructor(
     ): List<PartSearchResult> = withContext(Dispatchers.IO) {
         mutex.withLock {
             requireCache()
-            val partPtrs = if (partType.isNullOrBlank()) {
+            val raw = if (partType.isNullOrBlank()) {
                 native.cacheSearchAllPartMpn(cachePtr, query)
             } else {
                 native.cachePtypeGetAllParts(cachePtr, partType)
             }
-            val results = partPtrs.map { ptr ->
-                val part = extractPart(ptr)
-                native.freePart(ptr)
+            if (raw.isEmpty()) return@withContext emptyList()
+            val basePtr = raw[0]
+            val elementCount = raw.size - 1
+            val results = (1..elementCount).map { i ->
+                val part = extractPart(raw[i])
                 val sensors = loadSensorsForPart(part.partType, part.ipn)
                 PartSearchResult(part = part, sensors = sensors)
             }
+            native.freePartVec(basePtr, elementCount.toLong())
             if (partType.isNullOrBlank() || query.isBlank()) results
             else results.filter { it.part.mpn.contains(query, ignoreCase = true) }
         }
@@ -317,9 +312,16 @@ class WcRepository @Inject constructor(
         mutex.withLock {
             requireCache()
 
-            val sensorPtrs = native.cachePartGetAllSensor(cachePtr, partType, ipn)
-            val sensors = sensorPtrs.map { ptr -> extractSensor(ptr) }
-            sensorPtrs.forEach { ptr -> native.freeSensor(ptr) }
+            val sensorRaw = native.cachePartGetAllSensor(cachePtr, partType, ipn)
+            val sensors = if (sensorRaw.isEmpty()) {
+                emptyList()
+            } else {
+                val basePtr = sensorRaw[0]
+                val elementCount = sensorRaw.size - 1
+                val result = (1..elementCount).map { i -> extractSensor(sensorRaw[i]) }
+                native.freeSensorVec(basePtr, elementCount.toLong())
+                result
+            }
 
             val allContainers = loadAllContainers()
 
@@ -424,12 +426,19 @@ class WcRepository @Inject constructor(
             requireCache()
             val types = native.cacheGetPartTypeNames(cachePtr).toList()
             types.flatMap { type ->
-                val partPtrs = native.cachePtypeGetAllParts(cachePtr, type)
-                partPtrs.map { ptr ->
-                    val part = extractPartBasic(ptr)
-                    native.freePart(ptr)
-                    val sensors = loadSensorsForPart(part.partType, part.ipn)
-                    PartSearchResult(part = part, sensors = sensors)
+                val raw = native.cachePtypeGetAllParts(cachePtr, type)
+                if (raw.isEmpty()) {
+                    emptyList()
+                } else {
+                    val basePtr = raw[0]
+                    val elementCount = raw.size - 1
+                    val results = (1..elementCount).map { i ->
+                        val part = extractPartBasic(raw[i])
+                        val sensors = loadSensorsForPart(part.partType, part.ipn)
+                        PartSearchResult(part = part, sensors = sensors)
+                    }
+                    native.freePartVec(basePtr, elementCount.toLong())
+                    results
                 }
             }
         }
@@ -438,9 +447,12 @@ class WcRepository @Inject constructor(
     suspend fun getAllPartsForType(partType: String): List<WcPart> = withContext(Dispatchers.IO) {
         mutex.withLock {
             requireCache()
-            val partPtrs = native.cachePtypeGetAllParts(cachePtr, partType)
-            val parts = partPtrs.map { ptr -> extractPart(ptr) }
-            partPtrs.forEach { ptr -> native.freePart(ptr) }
+            val raw = native.cachePtypeGetAllParts(cachePtr, partType)
+            if (raw.isEmpty()) return@withContext emptyList()
+            val basePtr = raw[0]
+            val elementCount = raw.size - 1
+            val parts = (1..elementCount).map { i -> extractPart(raw[i]) }
+            native.freePartVec(basePtr, elementCount.toLong())
             parts
         }
     }
@@ -554,9 +566,12 @@ class WcRepository @Inject constructor(
     }
 
     private fun loadSensorsForPart(partType: String, ipn: Long): List<WcSensor> {
-        val sensorPtrs = native.cachePartGetAllSensor(cachePtr, partType, ipn)
-        val sensors = sensorPtrs.map { ptr -> extractSensor(ptr) }
-        sensorPtrs.forEach { ptr -> native.freeSensor(ptr) }
+        val raw = native.cachePartGetAllSensor(cachePtr, partType, ipn)
+        if (raw.isEmpty()) return emptyList()
+        val basePtr = raw[0]
+        val elementCount = raw.size - 1
+        val sensors = (1..elementCount).map { i -> extractSensor(raw[i]) }
+        native.freeSensorVec(basePtr, elementCount.toLong())
         return sensors
     }
 

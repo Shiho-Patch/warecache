@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Slant Tech
 package com.slanttech.warecache.scanner
 
+import android.os.SystemClock
 import android.util.Size
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
@@ -31,12 +32,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,6 +50,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.slanttech.warecache.ui.scan.BarcodeFieldParser
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.delay
+
+private data class TimestampedBarcode(
+    val barcode: DetectedBarcode,
+    val firstSeenMs: Long,
+    val lastSeenMs: Long
+)
 
 /** Format barcode data for display in the scanner overlay cards. */
 fun formatBarcodeForDisplay(raw: String): String {
@@ -78,11 +88,19 @@ fun CameraBarcodeScannerView(
     val lifecycleOwner = LocalLifecycleOwner.current
     val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
 
-    var detectedBarcodes by remember { mutableStateOf<List<DetectedBarcode>>(emptyList()) }
+    var barcodeMap by remember { mutableStateOf<Map<String, TimestampedBarcode>>(emptyMap()) }
 
     DisposableEffect(Unit) {
         onDispose {
             cameraExecutor.shutdown()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(500)
+            val now = SystemClock.elapsedRealtime()
+            barcodeMap = barcodeMap.filterValues { now - it.lastSeenMs < 5000 }
         }
     }
 
@@ -106,7 +124,19 @@ fun CameraBarcodeScannerView(
                         .also { analysis ->
                             analysis.setAnalyzer(cameraExecutor) { imageProxy ->
                                 analyzer.analyze(imageProxy) { barcodes ->
-                                    detectedBarcodes = barcodes
+                                    if (barcodes.isNotEmpty()) {
+                                        val now = SystemClock.elapsedRealtime()
+                                        barcodeMap = barcodeMap.toMutableMap().apply {
+                                            barcodes.forEach { bc ->
+                                                val existing = get(bc.rawValue)
+                                                put(bc.rawValue, TimestampedBarcode(
+                                                    bc,
+                                                    firstSeenMs = existing?.firstSeenMs ?: now,
+                                                    lastSeenMs = now
+                                                ))
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -165,7 +195,7 @@ fun CameraBarcodeScannerView(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (detectedBarcodes.isEmpty()) "Point camera at a barcode"
+                        text = if (barcodeMap.isEmpty()) "Point camera at a barcode"
                         else "Tap a barcode below to use it",
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -174,7 +204,9 @@ fun CameraBarcodeScannerView(
         }
 
         // Bottom panel: show detected barcodes for the user to pick from
-        if (detectedBarcodes.isNotEmpty()) {
+        if (barcodeMap.isNotEmpty()) {
+            val now = SystemClock.elapsedRealtime()
+            val visibleBarcodes = barcodeMap.values.sortedByDescending { it.firstSeenMs }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -182,11 +214,14 @@ fun CameraBarcodeScannerView(
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                detectedBarcodes.forEach { barcode ->
+                visibleBarcodes.forEach { entry ->
+                    val age = now - entry.lastSeenMs
+                    val alpha = if (age > 4800) ((5000 - age) / 200f).coerceIn(0f, 1f) else 1f
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onBarcodeScanned(barcode.rawValue) },
+                            .alpha(alpha)
+                            .clickable { onBarcodeScanned(entry.barcode.rawValue) },
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
                         ),
@@ -201,14 +236,14 @@ fun CameraBarcodeScannerView(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = formatBarcodeForDisplay(barcode.rawValue),
+                                    text = formatBarcodeForDisplay(entry.barcode.rawValue),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = barcode.formatName,
+                                    text = entry.barcode.formatName,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

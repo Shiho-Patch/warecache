@@ -34,13 +34,6 @@ class WcNative @Inject constructor() {
 
     external fun cacheLogin(cachePtr: Long, user: String, pass: String): Boolean
 
-    external fun cacheLoginWithTtl(
-        cachePtr: Long,
-        user: String,
-        pass: String,
-        ttlSeconds: Long
-    ): Boolean
-
     external fun cacheIsTokenExpired(cachePtr: Long): Boolean
 
     external fun cacheGetTokenRemainingSeconds(cachePtr: Long): Long
@@ -120,6 +113,8 @@ class WcNative @Inject constructor() {
     external fun partGetInfoVal(partPtr: Long, key: String): String
 
     external fun freePart(partPtr: Long): Boolean
+
+    external fun freePartVec(basePtr: Long, len: Long): Boolean
 
     /* ── Sensors ─────────────────────────────────────────── */
 
