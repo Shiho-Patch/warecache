@@ -1,0 +1,2 @@
+- Update internal dependencies for bug fixes
+- Improve scanning feature to not have the barcodes flicker
