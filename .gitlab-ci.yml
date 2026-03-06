@@ -128,10 +128,11 @@ build:release:
   script:
     - export KEYSTORE_FILE="${CI_PROJECT_DIR}/.secure_files/warecache-release.jks"
     - keytool -list -keystore "$KEYSTORE_FILE" -storepass "$KEYSTORE_PASSWORD" > /dev/null 2>&1 && echo "Keystore password OK" || { echo "Keystore password FAILED"; exit 1; }
-    - ./gradlew assembleGoogleRelease bundleGoogleRelease
+    - ./gradlew assembleGoogleRelease assembleFdroidRelease bundleGoogleRelease
   artifacts:
     paths:
       - app/build/outputs/apk/google/release/warecache-google.apk
+      - app/build/outputs/apk/fdroid/release/warecache-fdroid.apk
       - app/build/outputs/bundle/googleRelease/warecache-google-release.aab
     expire_in: never
 
@@ -205,6 +206,7 @@ sign:fdroid:
   needs:
     - job: fdroid-build
       artifacts: true
+      optional: true
   script:
     - export KEYSTORE_FILE="${CI_PROJECT_DIR}/.secure_files/warecache-release.jks"
     - UNSIGNED_APK=$(find fdroiddata/unsigned/ fdroiddata/tmp/ -name '*.apk' -print -quit)
