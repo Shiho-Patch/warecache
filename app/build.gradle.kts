@@ -197,6 +197,14 @@ android {
         }
     }
 
+    /* Disable baseline-profile compilation for fdroid — the binary .prof/.profm
+       output is non-deterministic and breaks F-Droid reproducible-build verification. */
+    project.tasks.configureEach {
+        if (name == "compileFdroidReleaseArtProfile" || name == "compileFdroidDebugArtProfile") {
+            enabled = false
+        }
+    }
+
     applicationVariants.all {
         val suffix = if (buildType.name == "debug") "-debug" else ""
         outputs.all {

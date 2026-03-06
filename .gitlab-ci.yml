@@ -128,11 +128,10 @@ build:release:
   script:
     - export KEYSTORE_FILE="${CI_PROJECT_DIR}/.secure_files/warecache-release.jks"
     - keytool -list -keystore "$KEYSTORE_FILE" -storepass "$KEYSTORE_PASSWORD" > /dev/null 2>&1 && echo "Keystore password OK" || { echo "Keystore password FAILED"; exit 1; }
-    - ./gradlew assembleGoogleRelease assembleFdroidRelease bundleGoogleRelease
+    - ./gradlew assembleGoogleRelease bundleGoogleRelease
   artifacts:
     paths:
       - app/build/outputs/apk/google/release/warecache-google.apk
-      - app/build/outputs/apk/fdroid/release/warecache-fdroid.apk
       - app/build/outputs/bundle/googleRelease/warecache-google-release.aab
     expire_in: never
 
@@ -170,8 +169,8 @@ include:
       submodules: "true"
       gradle: "fdroid"
       version_name: $CI_COMMIT_TAG
-      update_check_mode: "None"
-      auto_update_mode: "None"
+      update_check_mode: "Tags"
+      auto_update_mode: "Version"
       allowed_apk_signing_keys: "8b02c8240d84b826e48c17f8adc19ec9884e145ad98270eaf5c78374bc455927"
       ndk: "27.0.12077973"
       binaries: "${PUBLIC_PACKAGE_REGISTRY_URL}/%v/warecache-fdroid.apk"
@@ -189,6 +188,35 @@ include:
       git_user_email: "contact@slant.tech"
     rules:
       - if: $CI_COMMIT_TAG
+
+
+# ── Sign fdroid APK from fdroid-build ─────────────────────────
+
+sign:fdroid:
+  extends: .get-secure-files
+  stage: deploy
+  image: gitlab.slant.tech:5050/docker-images/android-env/android-env:36
+  tags:
+    - docker
+  variables:
+    SECURE_FILES: "warecache-release.jks"
+  rules:
+    - if: $CI_COMMIT_TAG
+  needs:
+    - job: fdroid-build
+      artifacts: true
+  script:
+    - export KEYSTORE_FILE="${CI_PROJECT_DIR}/.secure_files/warecache-release.jks"
+    - UNSIGNED_APK=$(find fdroiddata/unsigned/ fdroiddata/tmp/ -name '*.apk' -print -quit)
+    - test -n "$UNSIGNED_APK" || { echo "ERROR No unsigned APK found from fdroid-build"; exit 1; }
+    - echo "Signing $UNSIGNED_APK"
+    - ${ANDROID_HOME:-/opt/android-sdk}/build-tools/36.0.0/zipalign -v -p 4 "$UNSIGNED_APK" /tmp/aligned.apk
+    - ${ANDROID_HOME:-/opt/android-sdk}/build-tools/36.0.0/apksigner sign --ks "$KEYSTORE_FILE" --ks-pass "pass:$KEYSTORE_PASSWORD" --ks-key-alias "$KEY_ALIAS" --key-pass "pass:$KEY_PASSWORD" --out warecache-fdroid.apk /tmp/aligned.apk
+    - ${ANDROID_HOME:-/opt/android-sdk}/build-tools/36.0.0/apksigner verify warecache-fdroid.apk
+  artifacts:
+    paths:
+      - warecache-fdroid.apk
+    expire_in: never
 
 
 create_release_notes:
@@ -225,13 +253,15 @@ upload:
   needs:
     - job: build:release
       artifacts: true
+    - job: sign:fdroid
+      artifacts: true
 
   script:
     - 'curl --fail-with-body --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/apk/google/release/warecache-google.apk "${PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-google.apk"'
-    - 'curl --fail-with-body --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/apk/fdroid/release/warecache-fdroid.apk "${PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-fdroid.apk"'
+    - 'curl --fail-with-body --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file warecache-fdroid.apk "${PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-fdroid.apk"'
     - 'curl --fail-with-body --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/bundle/googleRelease/warecache-google-release.aab "${PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache.aab"'
     - 'curl --fail-with-body --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/apk/google/release/warecache-google.apk "${PUBLIC_PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-google.apk"'
-    - 'curl --fail-with-body --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/apk/fdroid/release/warecache-fdroid.apk "${PUBLIC_PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-fdroid.apk"'
+    - 'curl --fail-with-body --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file warecache-fdroid.apk "${PUBLIC_PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache-fdroid.apk"'
     - 'curl --fail-with-body --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file app/build/outputs/bundle/googleRelease/warecache-google-release.aab "${PUBLIC_PACKAGE_REGISTRY_URL}/$CI_COMMIT_TAG/warecache.aab"'
 
 release:local:
